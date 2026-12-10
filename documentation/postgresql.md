@@ -24,4 +24,4 @@ To verify the application login from PowerShell if psql is on PATH:
 psql -h 127.0.0.1 -p 5432 -U skillnest_app -d skillnest -W -c "SELECT current_database(), current_user;"
 ```
 
-If PowerShell cannot find psql, use the SQL Shell or the full path to `psql.exe` in PostgreSQL's `bin` folder. Once you can connect, follow the README to apply the initial schema.
+If PowerShell cannot find psql, use the SQL Shell or the full path to `psql.exe` in PostgreSQL's `bin` folder. Once you can connect, follow the [setup instructions](../README.md#backend) to apply the pending migrations. An existing SkillNest database can be used for Phase 2. The migration adds the profile and refresh token tables while preserving existing account rows.

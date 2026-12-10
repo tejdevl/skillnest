@@ -26,6 +26,9 @@ nav, .header-actions { gap: clamp(12px, 3vw, 32px); }
 nav a, .header-actions > a:not(.button) { color: var(--muted); font-weight: 600; }
 nav a[aria-current="page"] { color: var(--blue); }
 .button { width: fit-content; min-height: 44px; justify-content: center; gap: 9px; border: 1px solid transparent; border-radius: 9px; padding: 9px 17px; font-weight: 700; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
 .primary { color: #fff; background: var(--blue); }
 .primary:hover { background: #1642ac; text-decoration: none; }
 .secondary { background: white; border-color: #c9d7ee; color: #203a67; }
@@ -67,6 +70,47 @@ h1 em { display: block; color: var(--blue); font-style: normal; }
 .interior h1 { font-size: clamp(2.3rem, 6vw, 4rem); margin-bottom: 24px; }
 .interior p { margin-bottom: 18px; color: var(--muted); }
 .account-panel { max-width: 540px; margin-inline: auto; padding: clamp(22px, 5vw, 48px); border: 1px solid var(--line); background: #fff; border-radius: 18px; }
+.account-panel h1 { font-size: clamp(2rem, 5vw, 3rem); margin-bottom: 12px; }
+.account-form, .form-field { display: grid; gap: 6px; min-width: 0; }
+.account-form { gap: 17px; }
+.form-columns, .form-actions { display: grid; gap: 12px; }
+.form-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-actions { display: flex; flex-wrap: wrap; }
+.form-field label { font-size: .9rem; font-weight: 700; }
+.form-field input, .form-field select, .form-field textarea {
+  width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #bccce4;
+  border-radius: 8px; background: #fff; color: inherit;
+}
+.form-field textarea { min-height: 120px; resize: vertical; }
+.form-field [aria-invalid="true"] { border-color: #a52332; }
+.password-field { position: relative; }
+.password-field input { padding-right: 48px; }
+.password-field button {
+  position: absolute; top: 0; right: 1px; display: grid; place-items: center;
+  width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+}
+.field-error, p.form-error { color: #98202f; }
+.field-error { font-size: .87rem; }
+.form-error, .form-notice { padding: 10px 13px; border-radius: 8px; }
+p.form-error { background: #fff0f2; }
+p.form-notice { color: #165545; background: #e7f5ee; }
+p.account-switch { margin: 21px 0 0; }
+.logout-error { margin-block: 12px; }
+.account-workspace { max-width: 880px; }
+.workspace-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px; justify-content: space-between; margin-bottom: 22px; }
+.workspace-heading h1, .workspace-heading p { margin: 0; overflow-wrap: anywhere; }
+.workspace-heading p { width: 100%; }
+.dashboard-links { display: grid; gap: 12px; }
+.dashboard-link {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 13px;
+  padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: inherit;
+}
+.dashboard-link:hover { border-color: #8caedc; text-decoration: none; }
+.dashboard-link small { display: block; color: var(--muted); }
+.profile-panel { max-width: none; margin: 0; overflow-wrap: anywhere; }
+.profile-details { display: grid; gap: 15px; border-top: 1px solid var(--line); padding-top: 16px; margin-bottom: 0; }
+.profile-details dt { font-size: .87rem; font-weight: 700; }
+.profile-details dd { color: var(--muted); margin: 0; white-space: pre-wrap; }
 footer { border-top: 1px solid var(--line); background: white; }
 .footer-inner { min-height: 83px; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .9rem; }
 .footer-inner strong { color: #152541; }
@@ -76,6 +120,9 @@ footer { border-top: 1px solid var(--line); background: white; }
 @media (max-width: 650px) {
   .shell { width: calc(100% - 32px); }
   .header-inner { flex-wrap: wrap; padding-block: 12px; gap: 8px; }
-  .header-inner nav { width: 100%; order: 1; border-top: 1px solid var(--line); padding-top: 10px; }
+  .header-inner nav { width: 100%; order: 1; border-top: 1px solid var(--line); padding-top: 10px; flex-wrap: wrap; }
   .hero-inner, .listing-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .form-columns { grid-template-columns: 1fr; }
 }

@@ -1,12 +1,25 @@
 {
   "info": {
     "name": "SkillNest",
+    "description": "Exercise public registration, the browser cookie session, bearer profile access, and the existing JSON token flow. Use a local Postman environment for credentials and tokens. Keep the cookie jar enabled for the browser session.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "role",
+      "value": "MEMBER"
+    },
+    {
+      "key": "firstName",
+      "value": ""
+    },
+    {
+      "key": "lastName",
+      "value": ""
     },
     {
       "key": "email",
@@ -17,7 +30,31 @@
       "value": ""
     },
     {
+      "key": "csrfToken",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
       "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "headline",
+      "value": ""
+    },
+    {
+      "key": "location",
+      "value": ""
+    },
+    {
+      "key": "education",
+      "value": ""
+    },
+    {
+      "key": "bio",
       "value": ""
     }
   ],
@@ -26,75 +63,213 @@
       "name": "Health",
       "request": {
         "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/health/",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "health",
-            ""
-          ]
-        }
+        "url": "{{baseUrl}}/api/health/"
       }
     },
     {
-      "name": "Get JWT pair",
+      "name": "Register account",
       "request": {
         "method": "POST",
-        "url": {
-          "raw": "{{baseUrl}}/api/auth/token/",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "auth",
-            "token",
-            ""
-          ]
+        "url": "{{baseUrl}}/api/auth/register/",
+        "description": "Choose MEMBER or RECRUITER and use a new email address. Enter registration values in a local environment.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"first_name\": \"{{firstName}}\",\n  \"last_name\": \"{{lastName}}\",\n  \"email\": \"{{email}}\",\n  \"role\": \"{{role}}\",\n  \"password\": \"{{password}}\",\n  \"password_confirm\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
         "header": [
           {
             "key": "Content-Type",
             "value": "application/json"
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
-        }
+        ]
       }
     },
     {
-      "name": "Refresh JWT",
-      "request": {
-        "method": "POST",
-        "url": {
-          "raw": "{{baseUrl}}/api/auth/token/refresh/",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "auth",
-            "token",
-            "refresh",
-            ""
-          ]
-        },
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+      "name": "Browser cookie session",
+      "item": [
+        {
+          "name": "Get CSRF token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/csrf/",
+            "description": "Run before login, refresh or logout. Copy the returned csrfToken to your local csrfToken variable. Postman keeps the CSRF cookie in its cookie jar."
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}"
+        },
+        {
+          "name": "Log in with cookie",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/token/",
+            "description": "Get a fresh CSRF token first. Once logged in, copy access to your local accessToken variable. Postman stores the HttpOnly refresh cookie automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrfToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/me/",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Edit my profile",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/auth/me/",
+            "description": "Set the desired local values, or remove keys that should stay as they are. An empty string clears a field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"{{headline}}\",\n  \"location\": \"{{location}}\",\n  \"education\": \"{{education}}\",\n  \"bio\": \"{{bio}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Refresh cookie session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/token/refresh/",
+            "description": "Get a fresh CSRF token first. Postman sends the refresh cookie and stores its replacement. Copy the new access value to your local accessToken variable.",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrfToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Log out of cookie session",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout/",
+            "description": "Get a fresh CSRF token first. This revokes the refresh token and clears its cookie. Clear your local accessToken variable after logout.",
+            "header": [
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrfToken}}"
+              }
+            ]
+          }
         }
-      }
+      ]
+    },
+    {
+      "name": "Existing JSON token clients",
+      "description": "Run after logging out of the cookie session, or use a separate cookie jar. Send these requests with no Origin, X-CSRFToken, or refresh cookie.",
+      "item": [
+        {
+          "name": "Get JWT pair",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/token/",
+            "description": "Save access and refresh to the separate local variables.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Refresh JWT",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/token/refresh/",
+            "description": "Replace both local token values after rotation. The previously submitted refresh token cannot be reused.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Revoke JWT refresh token",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

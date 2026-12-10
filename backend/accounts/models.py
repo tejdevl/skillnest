@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.db.models.functions import Lower
@@ -29,3 +30,11 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         self.email = type(self).objects.normalize_email(self.email)
         return super().save(*args, **kwargs)
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    headline = models.CharField(max_length=150, blank=True)
+    location = models.CharField(max_length=120, blank=True)
+    education = models.CharField(max_length=250, blank=True)
+    bio = models.TextField(max_length=2000, blank=True)
