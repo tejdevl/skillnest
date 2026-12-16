@@ -6,7 +6,13 @@ __pycache__/
 *.py[cod]
 node_modules/
 dist/
-.coverage
+backend/media/
+backend/private_resumes/
+backend/staticfiles/
+deploy/secrets/
+deploy/tls/
+deploy/backups/
+.coverage/
 .pytest_cache/
 .vscode/
 .idea/

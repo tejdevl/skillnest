@@ -1,0 +1,144 @@
+name: SkillNest CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install backend and audit tool
+        run: python -m pip install -r backend/requirements-production.txt pip-audit==2.10.1
+      - name: Start disposable PostgreSQL
+        shell: bash
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          django_key="$(openssl rand -hex 48)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$django_key"
+          docker run --detach --name "skillnest-unit-${GITHUB_RUN_ID}" \
+            --publish 127.0.0.1:55432:5432 --env POSTGRES_PASSWORD --env POSTGRES_DB=skillnest_ci postgres:17-bookworm
+          for attempt in {1..30}; do
+            if docker exec "skillnest-unit-${GITHUB_RUN_ID}" pg_isready -h 127.0.0.1 -U postgres -d skillnest_ci; then break; fi
+            if [ "$attempt" -eq 30 ]; then exit 1; fi
+            sleep 2
+          done
+          {
+            echo "POSTGRES_PASSWORD=$POSTGRES_PASSWORD"
+            echo "DJANGO_SECRET_KEY=$django_key"
+            echo "POSTGRES_DB=skillnest_ci"
+            echo "POSTGRES_USER=postgres"
+            echo "POSTGRES_HOST=127.0.0.1"
+            echo "POSTGRES_PORT=55432"
+            echo "DJANGO_DEBUG=True"
+            echo "DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,testserver"
+          } >> "$GITHUB_ENV"
+      - name: Django migrations and PostgreSQL tests
+        run: |
+          python backend/manage.py check
+          python backend/manage.py makemigrations --check --dry-run
+          python backend/manage.py test accounts companies jobs applications freelancing skills messaging notifications reviews moderation config --noinput
+          python -m unittest discover -s deploy/tests -p 'test_*.py'
+      - name: Production configuration
+        env:
+          DJANGO_DEBUG: "False"
+          DJANGO_ALLOWED_HOSTS: skillnest.example.test
+          DJANGO_TRUST_PROXY_HTTPS: "True"
+          DJANGO_TRUSTED_PROXY_COUNT: "1"
+        run: python backend/manage.py check --deploy --fail-level ERROR
+      - name: Python consistency and vulnerability audit
+        run: |
+          python -m pip check
+          pip-audit -r backend/requirements-production.txt --progress-spinner off
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run build
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare isolated environment
+        shell: bash
+        run: |
+          root="$(mktemp -d)"
+          mkdir "$root/secrets" "$root/tls" "$root/backups"
+          chmod 0777 "$root/backups"  # Throwaway runner directory used by UID 10001.
+          for name in django-key bootstrap-password migrator-password runtime-password; do
+            openssl rand -hex 48 > "$root/secrets/$name"
+            chmod 0444 "$root/secrets/$name"
+          done
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -sha256 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout "$root/tls/privkey.pem" -out "$root/tls/fullchain.pem"
+          chmod 0444 "$root/tls/"*.pem
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          {
+            echo "SKILLNEST_SMOKE_PASSWORD=$password"
+            echo "SKILLNEST_RUN_SMOKE_FIXTURE=1"
+            echo "SKILLNEST_SECRET_DIR=$root/secrets"
+            echo "SKILLNEST_TLS_DIR=$root/tls"
+            echo "SKILLNEST_BACKUP_DIR=$root/backups"
+            echo "SKILLNEST_HSTS_SECONDS=31536000"
+            echo "SKILLNEST_CERT=$root/tls/fullchain.pem"
+            echo "COMPOSE_PROJECT_NAME=skillnest-ci-${GITHUB_RUN_ID}"
+          } >> "$GITHUB_ENV"
+      - name: Build and start production topology on loopback
+        run: |
+          docker compose config --quiet
+          docker compose --profile ops build app edge ops
+          docker compose up -d --wait --wait-timeout 120 app edge
+          test "$(docker compose exec -T app id -u)" = 10001
+          test "$(docker compose exec -T edge id -u)" = 101
+          docker compose exec -T edge nginx -t -c /tmp/skillnest-nginx.conf
+          docker compose exec -T app gunicorn --config /opt/skillnest/gunicorn.conf.py --check-config config.wsgi:application
+      - name: Check migrations, HTTPS, static assets and runtime privileges
+        run: |
+          docker compose exec -T -e SKILLNEST_SMOKE_PASSWORD="$SKILLNEST_SMOKE_PASSWORD" -e SKILLNEST_RUN_SMOKE_FIXTURE=1 app \
+            python manage.py shell -c "exec(__import__('sys').stdin.read())" < deploy/tests/fixture.py
+          docker compose exec -T app python manage.py shell -c "exec(__import__('sys').stdin.read())" < deploy/tests/privileges.py
+          python3 deploy/tests/https_smoke.py https://localhost:8443 "$SKILLNEST_CERT"
+      - name: Restore into independent PostgreSQL and file volumes
+        run: |
+          docker compose stop edge app
+          docker compose run --rm --no-deps ops backup /backups/smoke
+          export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}-restore"
+          export SKILLNEST_HTTP_PORT=9080 SKILLNEST_HTTPS_PORT=9443
+          docker compose up -d --wait --wait-timeout 90 db
+          docker compose run --rm --no-deps ops restore /backups/smoke --confirm-empty-target
+          docker compose up -d --wait --wait-timeout 120 app edge
+          docker compose exec -T app python manage.py shell -c "exec(__import__('sys').stdin.read())" < deploy/tests/privileges.py
+          python3 deploy/tests/https_smoke.py https://localhost:9443 "$SKILLNEST_CERT"
+      - name: Remove disposable projects
+        if: always()
+        run: |
+          if [ -n "$COMPOSE_PROJECT_NAME" ]; then
+            docker compose -p "${COMPOSE_PROJECT_NAME}-restore" down --volumes
+            docker compose down --volumes
+          fi

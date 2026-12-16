@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowLeft, BriefcaseBusiness, Building2 } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { FormField, PasswordField } from '../components/FormFields'
 import { useAuth } from '../context/AuthContext'
@@ -15,7 +16,7 @@ export function AccountPage({ register = false }) {
   const title = register ? 'Create your account' : 'Log in'
 
   if (loading) return <section className="shell interior"><p role="status">Checking your session…</p></section>
-  if (user) return <Navigate to={from || '/dashboard'} replace />
+  if (user) return <Navigate to={user.is_superuser && user.is_staff ? '/admin' : from || '/dashboard'} replace />
 
   async function submit(event) {
     event.preventDefault()
@@ -66,8 +67,9 @@ export function AccountPage({ register = false }) {
 
 
   return (
-    <section className="shell interior">
+    <section className="shell interior auth-layout">
       <div className="account-panel">
+        <Link className="company-back" to="/"><ArrowLeft size={16} aria-hidden="true" /> Back to SkillNest</Link>
         <h1>{title}</h1>
         <p>{register ? 'Join SkillNest as a member or recruiter.' : 'Access your SkillNest dashboard and profile.'}</p>
         {!register && location.state?.registered && <p className="form-notice" role="status">Your account is ready. Log in to continue.</p>}
@@ -111,6 +113,13 @@ export function AccountPage({ register = false }) {
           <Link to={register ? '/login' : '/register'} state={{ from }}>{register ? 'Log in' : 'Sign up'}</Link>
         </p>
       </div>
+      <aside className="auth-overview" aria-label="Ways to use SkillNest">
+        <div className="auth-art" aria-hidden="true" />
+        <div className="auth-use-cases">
+          <div><BriefcaseBusiness size={21} aria-hidden="true" /><div><strong>For members</strong><p>Apply for jobs or bid on freelance projects.</p></div></div>
+          <div><Building2 size={21} aria-hidden="true" /><div><strong>For recruiters</strong><p>Post jobs and manage candidates across your companies.</p></div></div>
+        </div>
+      </aside>
     </section>
   )
 }

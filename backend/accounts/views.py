@@ -2,19 +2,28 @@ from collections.abc import Mapping
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.middleware.csrf import get_token, rotate_token
+from django.shortcuts import get_object_or_404
 from django.utils.cache import add_never_cache_headers
 from rest_framework import generics
 from rest_framework.authentication import SessionAuthentication
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView, TokenViewBase
 
-from .models import User
+from messaging.workflow import conversations_for
+
+from .avatars import avatar_version, replace_avatar
+from .models import User, UserProfile
 from .serializers import (
+    AvatarUploadSerializer,
     LoginSerializer,
     ProfileSerializer,
     RegistrationSerializer,
@@ -72,10 +81,14 @@ class RegisterView(NoStoreMixin, generics.CreateAPIView):
     authentication_classes = ()
     permission_classes = (AllowAny,)
     serializer_class = RegistrationSerializer
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "registration"
 
 
 class LoginView(CookieTokenMixin, TokenObtainPairView):
     serializer_class = LoginSerializer
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
         cookie_auth = uses_cookie_auth(request)
@@ -90,6 +103,8 @@ class LoginView(CookieTokenMixin, TokenObtainPairView):
 
 class RefreshView(CookieTokenMixin, TokenRefreshView):
     serializer_class = RotatingRefreshSerializer
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "refresh"
 
     def post(self, request, *args, **kwargs):
         cookie_auth = uses_cookie_auth(request)
@@ -139,3 +154,38 @@ class ProfileView(NoStoreMixin, generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class AvatarUploadView(NoStoreMixin, APIView):
+    parser_classes = (MultiPartParser,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "avatar"
+
+    def put(self, request):
+        serializer = AvatarUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = replace_avatar(request.user, serializer.validated_data["image"])
+        return Response({"avatar_version": avatar_version(user.profile)})
+
+    def delete(self, request):
+        replace_avatar(request.user, None)
+        return Response({"avatar_version": ""})
+
+
+class AvatarImageView(NoStoreMixin, APIView):
+    def get(self, request, user_id):
+        if user_id != request.user.pk and not conversations_for(request.user).filter(
+            Q(owner_id=user_id) | Q(applicant_id=user_id),
+        ).exists():
+            raise Http404
+        profile = get_object_or_404(UserProfile, user_id=user_id, user__is_active=True)
+        version = avatar_version(profile)
+        if not version or request.query_params.get("v", version) != version:
+            raise Http404
+        try:
+            image = profile.avatar.open("rb")
+        except FileNotFoundError as error:
+            raise Http404 from error
+        response = FileResponse(image, content_type="image/jpeg")
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

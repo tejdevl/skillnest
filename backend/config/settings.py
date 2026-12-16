@@ -2,16 +2,26 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env", interpolate=False)
+for name, value in dotenv_values(BASE_DIR / ".env", interpolate=False).items():
+    if value is not None and not os.getenv(f"{name}_FILE"):
+        os.environ.setdefault(name, value)
 
 
 def required_env(name):
     value = os.getenv(name)
+    filename = os.getenv(f"{name}_FILE")
+    if filename:
+        if value:
+            raise ImproperlyConfigured(f"Set either {name} or {name}_FILE.")
+        try:
+            value = Path(filename).read_text(encoding="utf-8").rstrip("\r\n")
+        except (OSError, UnicodeError):
+            raise ImproperlyConfigured(f"Unable to read {name}_FILE.") from None
     if not value:
-        raise ImproperlyConfigured(f"Set {name} in backend/.env or the process environment.")
+        raise ImproperlyConfigured(f"Set {name} in backend/.env or the process environment, or use {name}_FILE.")
     return value
 
 
@@ -27,6 +37,11 @@ CSRF_COOKIE_SECURE = AUTH_COOKIE_SECURE
 CSRF_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = AUTH_COOKIE_SECURE
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.getenv("DJANGO_HSTS_SECONDS", "31536000"))
+if os.getenv("DJANGO_TRUST_PROXY_HTTPS", "").lower() in {"true", "1"}:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+DATA_UPLOAD_MAX_NUMBER_FILES = 4
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -47,6 +62,7 @@ INSTALLED_APPS = [
     "messaging",
     "notifications",
     "reviews",
+    "moderation",
 ]
 
 MIDDLEWARE = [
@@ -97,9 +113,17 @@ AUTH_PASSWORD_VALIDATORS = [
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.authentication.AccountJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "NUM_PROXIES": int(os.getenv("DJANGO_TRUSTED_PROXY_COUNT", "0")),
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "60/minute",
+        "registration": "20/hour",
+        "refresh": "120/minute",
+        "report": "15/hour",
+        "avatar": "20/hour",
+    },
 }
 
 SIMPLE_JWT = {
@@ -108,7 +132,7 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = env_list(
-    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173" if DEBUG else ""
 )
 CORS_URLS_REGEX = r"^/api/"
 CORS_ALLOW_CREDENTIALS = True
@@ -118,4 +142,21 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
+STATIC_ROOT = Path(os.getenv("DJANGO_STATIC_ROOT") or BASE_DIR / "staticfiles")
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.getenv("DJANGO_MEDIA_ROOT") or BASE_DIR / "media")
+PRIVATE_RESUME_ROOT = Path(os.getenv("DJANGO_PRIVATE_RESUME_ROOT") or BASE_DIR / "private_resumes").resolve()
+if any(
+    PRIVATE_RESUME_ROOT.is_relative_to(root) or root.is_relative_to(PRIVATE_RESUME_ROOT)
+    for root in (MEDIA_ROOT.resolve(), STATIC_ROOT.resolve())
+):
+    raise ImproperlyConfigured("Use separate, non-nested directories for private resumes and public files.")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    "private_resumes": {
+        "BACKEND": "applications.resumes.PrivateResumeStorage",
+        "OPTIONS": {"location": PRIVATE_RESUME_ROOT, "file_permissions_mode": 0o600, "directory_permissions_mode": 0o700},
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

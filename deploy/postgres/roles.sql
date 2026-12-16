@@ -1,0 +1,15 @@
+\getenv db_name POSTGRES_DB
+\getenv migrator_password SKILLNEST_MIGRATOR_PASSWORD
+\getenv runtime_password SKILLNEST_RUNTIME_PASSWORD
+
+BEGIN;
+SET LOCAL log_min_error_statement = 'panic';
+CREATE ROLE skillnest_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'migrator_password';
+CREATE ROLE skillnest_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD :'runtime_password';
+REVOKE CONNECT, TEMPORARY ON DATABASE :"db_name" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"db_name" TO skillnest_migrator, skillnest_runtime;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+ALTER SCHEMA public OWNER TO skillnest_migrator;
+GRANT USAGE ON SCHEMA public TO skillnest_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE skillnest_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+COMMIT;

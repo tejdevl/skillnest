@@ -44,7 +44,21 @@ export function AuthProvider({ children }) {
 
   async function updateProfile(profile) {
     const { data } = await api.patch('auth/me/', profile)
-    setUser((current) => current?.id === data.id ? data : current)
+    setUser((current) => current?.id === data.id ? { ...data, avatar_version: current.avatar_version } : current)
+  }
+
+  async function updateAvatar(file, crop) {
+    const userId = user.id
+    let response
+    if (file) {
+      const body = new FormData()
+      body.append('image', file)
+      for (const [key, value] of Object.entries(crop)) body.append(key, value)
+      response = await api.put('auth/me/avatar/', body)
+    } else {
+      response = await api.delete('auth/me/avatar/')
+    }
+    setUser((current) => current?.id === userId ? { ...current, ...response.data } : current)
   }
 
   function retrySession() {
@@ -54,7 +68,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, sessionError, retrySession, login, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, loading, sessionError, retrySession, login, logout, updateProfile, updateAvatar }}>
       {children}
     </AuthContext.Provider>
   )

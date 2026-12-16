@@ -1,5 +1,8 @@
+from decimal import Decimal
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.exceptions import TokenError
@@ -8,6 +11,12 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from config.choices import WorkMode
+from config.serializers import TextField
+from skills.models import Skill
+from skills.serializers import SkillSerializer
+
+from .avatars import avatar_version, clean_avatar
 from .models import User, UserProfile
 
 
@@ -27,6 +36,12 @@ class LoginSerializer(TokenObtainPairSerializer):
         super().__init__(*args, **kwargs)
         self.fields["password"].trim_whitespace = False
 
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["session_version"] = user.session_version
+        return token
+
     def validate(self, attrs):
         data = super().validate(attrs)
         if self.context.get("cookie_auth"):
@@ -38,6 +53,9 @@ class RotatingRefreshSerializer(TokenRefreshSerializer):
     @transaction.atomic
     def validate(self, attrs):
         token = lock_refresh_token(attrs["refresh"])
+        user = User.objects.get(pk=token[api_settings.USER_ID_CLAIM])
+        if not user.is_active or token.get("session_version", 0) != user.session_version:
+            raise TokenError("This session has been revoked.")
         data = super().validate(attrs)
         if self.context.get("cookie_auth"):
             data["user_id"] = int(token[api_settings.USER_ID_CLAIM])
@@ -85,31 +103,105 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise
 
 
+class AvatarUploadSerializer(serializers.Serializer):
+    image = serializers.FileField()
+    x = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, max_value=1, default=Decimal("0.5"))
+    y = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, max_value=1, default=Decimal("0.5"))
+    zoom = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=1, max_value=3, default=Decimal("1"))
+
+    def validate(self, attrs):
+        try:
+            image = clean_avatar(attrs["image"], attrs["x"], attrs["y"], attrs["zoom"])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"image": exc.messages}) from exc
+        return {"image": image}
+
+
+class ProfileLinkField(serializers.URLField):
+    default_validators = [URLValidator(schemes=["http", "https"])]
+
+    def __init__(self, name, **kwargs):
+        super().__init__(source=f"profile.{name}", max_length=254, allow_blank=True, required=False, **kwargs)
+
+
 class ProfileSerializer(serializers.ModelSerializer):
     headline = serializers.CharField(source="profile.headline", max_length=150, allow_blank=True, required=False)
     location = serializers.CharField(source="profile.location", max_length=120, allow_blank=True, required=False)
     education = serializers.CharField(source="profile.education", max_length=250, allow_blank=True, required=False)
     bio = serializers.CharField(source="profile.bio", max_length=2000, allow_blank=True, required=False)
+    github_url = ProfileLinkField("github_url")
+    linkedin_url = ProfileLinkField("linkedin_url")
+    portfolio_url = ProfileLinkField("portfolio_url")
+    availability = serializers.ChoiceField(
+        source="profile.availability", choices=UserProfile.Availability.choices, allow_blank=True, required=False,
+    )
+    avatar_version = serializers.SerializerMethodField()
+    experience_years = serializers.IntegerField(
+        source="profile.experience_years", min_value=0, max_value=80, allow_null=True, required=False,
+    )
+    preferred_location = TextField(source="profile.preferred_location", max_length=150, allow_blank=True, required=False)
+    preferred_work_mode = serializers.ChoiceField(
+        source="profile.preferred_work_mode", choices=WorkMode.choices, allow_blank=True, required=False,
+    )
+    skill_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+        max_length=50, write_only=True, required=False,
+    )
 
     class Meta:
         model = User
-        fields = ("id", "email", "role", "first_name", "last_name", "headline", "location", "education", "bio")
-        read_only_fields = ("id", "email", "role")
+        fields = (
+            "id", "email", "role", "first_name", "last_name", "headline", "location", "education", "bio",
+            "experience_years", "preferred_location", "preferred_work_mode", "skill_ids", "is_staff", "is_superuser",
+            "github_url", "linkedin_url", "portfolio_url", "availability", "avatar_version",
+        )
+        read_only_fields = ("id", "email", "role", "is_staff", "is_superuser")
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if not hasattr(instance, "profile"):
-            data.update(headline="", location="", education="", bio="")
+        profile = getattr(instance, "profile", None)
+        if profile is None:
+            data.update(headline="", location="", education="", bio="", github_url="", linkedin_url="", portfolio_url="", availability="")
+        if instance.role == User.Role.MEMBER:
+            data.update(
+                experience_years=profile.experience_years if profile else None,
+                preferred_location=profile.preferred_location if profile else "",
+                preferred_work_mode=profile.preferred_work_mode if profile else "",
+                skills=SkillSerializer(profile.skills.all() if profile else [], many=True).data,
+            )
+        else:
+            for field in ("experience_years", "preferred_location", "preferred_work_mode"):
+                data.pop(field, None)
         return data
+
+    def get_avatar_version(self, instance):
+        return avatar_version(getattr(instance, "profile", None))
+
+    def validate(self, attrs):
+        member_fields = {"experience_years", "preferred_location", "preferred_work_mode"}
+        if self.instance.role != User.Role.MEMBER and (
+            member_fields.intersection(attrs.get("profile", {})) or "skill_ids" in attrs
+        ):
+            raise serializers.ValidationError("Career preferences and skills can only be edited by members.")
+        if "skill_ids" in attrs:
+            ids = set(attrs["skill_ids"])
+            skills = Skill.objects.in_bulk(ids)
+            if ids - skills.keys():
+                raise serializers.ValidationError({"skill_ids": "Select existing skills from the catalog."})
+            attrs["skill_ids"] = skills.values()
+        return attrs
 
     @transaction.atomic
     def update(self, instance, validated_data):
         instance = User.objects.select_for_update().get(pk=instance.pk)
         profile_data = validated_data.pop("profile", {})
+        skills = validated_data.pop("skill_ids", None)
         if validated_data:
             for field, value in validated_data.items():
                 setattr(instance, field, value)
             instance.save(update_fields=validated_data.keys())
         profile, _ = UserProfile.objects.update_or_create(user=instance, defaults=profile_data)
+        if skills is not None:
+            profile.skills.set(skills)
         instance.profile = profile
         return instance

@@ -1,0 +1,17 @@
+.git
+.venv
+.vscode
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+backend/media
+backend/private_resumes
+backend/staticfiles
+deploy/secrets
+deploy/tls
+deploy/backups
+**/*.pem
+**/*.key

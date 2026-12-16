@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "SkillNest",
-    "description": "Exercise public registration, the browser cookie session, bearer profile access, and the existing JSON token flow. Use a local Postman environment for credentials and tokens. Keep the cookie jar enabled for the browser session.",
+    "description": "Exercise authentication, company management, jobs, applications, the freelance marketplace, skill matching, messaging, notifications, reviews, and staff moderation. Use a local Postman environment for credentials and account-specific tokens. Keep the cookie jar enabled for browser session requests.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -55,6 +55,86 @@
     },
     {
       "key": "bio",
+      "value": ""
+    },
+    {
+      "key": "companySlug",
+      "value": ""
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "applicationId",
+      "value": ""
+    },
+    {
+      "key": "jobDeadline",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    },
+    {
+      "key": "projectTitle",
+      "value": ""
+    },
+    {
+      "key": "projectDeadline",
+      "value": ""
+    },
+    {
+      "key": "proposalId",
+      "value": ""
+    },
+    {
+      "key": "contractId",
+      "value": ""
+    },
+    {
+      "key": "submissionId",
+      "value": ""
+    },
+    {
+      "key": "skillId",
+      "value": ""
+    },
+    {
+      "key": "skillSearch",
+      "value": "Python"
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    },
+    {
+      "key": "messageId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "reviewUserId",
+      "value": ""
+    },
+    {
+      "key": "reviewId",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    },
+    {
+      "key": "companyId",
+      "value": ""
+    },
+    {
+      "key": "staffAccessToken",
       "value": ""
     }
   ],
@@ -267,6 +347,1865 @@
                 "value": "application/json"
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Companies",
+      "item": [
+        {
+          "name": "Public directory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/?page=1"
+          }
+        },
+        {
+          "name": "Search and filter public companies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/?search=studio&industry=design&location=Bengaluru&page=1"
+          }
+        },
+        {
+          "name": "Public company profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/{{companySlug}}/"
+          }
+        },
+        {
+          "name": "My companies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/mine/?status=all&page=1",
+            "description": "Change status to active or archived to filter the paginated results. The counts object always gives total, active, and archived counts for the signed-in recruiter.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My company details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/mine/{{companySlug}}/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Register company",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example Company\",\n  \"description\": \"A product design studio.\",\n  \"industry\": \"Design\",\n  \"location\": \"Bengaluru\",\n  \"company_size\": \"11-50\",\n  \"founded_year\": 2018,\n  \"website\": \"https://example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Edit company",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/{{companySlug}}/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated studio description.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Upload company images",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/{{companySlug}}/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "logo",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                },
+                {
+                  "key": "cover_image",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Archive company",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/{{companySlug}}/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Restore company",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/mine/{{companySlug}}/restore/",
+            "description": "Restore an archived company owned by the authenticated recruiter. HTTP 200 returns the company and HTTP 409 indicates it is already active.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Permanently delete archived company",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/companies/mine/{{companySlug}}/permanent-delete/",
+            "description": "Irreversible. Use a disposable company that has already been archived. HTTP 204 confirms deletion. HTTP 409 indicates an active company or dependent records.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Jobs",
+      "item": [
+        {
+          "name": "Search published jobs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/jobs/?search=engineer&work_mode=REMOTE&page=1"
+          }
+        },
+        {
+          "name": "Public job details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}/"
+          }
+        },
+        {
+          "name": "My recruiter jobs",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/?company={{companySlug}}"
+          }
+        },
+        {
+          "name": "Recruiter job and applicant counts",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/counts/"
+          }
+        },
+        {
+          "name": "Managed job details",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Create job draft",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company\": \"{{companySlug}}\",\n  \"title\": \"Frontend Engineer\",\n  \"description\": \"Build accessible product interfaces.\",\n  \"requirements\": \"Experience with React and web accessibility.\",\n  \"required_skills\": [\n    \"React\",\n    \"JavaScript\"\n  ],\n  \"location\": \"Bengaluru\",\n  \"work_mode\": \"REMOTE\",\n  \"employment_type\": \"FULL_TIME\",\n  \"experience\": 2,\n  \"salary_min\": \"80000.00\",\n  \"salary_max\": \"100000.00\",\n  \"salary_period\": \"MONTHLY\",\n  \"currency\": \"INR\",\n  \"vacancies\": 1,\n  \"deadline\": \"{{jobDeadline}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Set jobDeadline locally to a YYYY-MM-DD date of today or later in UTC. Copy the resulting id to jobId.",
+            "url": "{{baseUrl}}/api/jobs/mine/"
+          }
+        },
+        {
+          "name": "Edit a job",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vacancies\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Publish a job",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/status/"
+          }
+        },
+        {
+          "name": "Close a job",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CLOSED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/status/"
+          }
+        },
+        {
+          "name": "Archive a draft or closed job",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARCHIVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/status/"
+          }
+        },
+        {
+          "name": "Unarchive a job",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/mine/{{jobId}}/restore/",
+            "description": "Send an empty body with the owning recruiter's token. Restores an eligible archive to Draft or Closed. Publish separately with an active company and a current deadline."
+          }
+        },
+        {
+          "name": "Member saved jobs",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/saved/"
+          }
+        },
+        {
+          "name": "Save a job",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/saved/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Remove a saved job",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/jobs/saved/{{jobId}}/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Applications",
+      "item": [
+        {
+          "name": "Apply with a PDF",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "job",
+                  "value": "{{jobId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "cover_letter",
+                  "value": "I would like to be considered.",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Use a member token and select an unlocked test PDF up to 5 MB. Copy the returned id to applicationId.",
+            "url": "{{baseUrl}}/api/applications/"
+          }
+        },
+        {
+          "name": "My applications",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/applications/mine/"
+          }
+        },
+        {
+          "name": "Member application and bookmark counts",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/applications/mine/counts/"
+          }
+        },
+        {
+          "name": "Withdraw my application",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/withdraw/"
+          }
+        },
+        {
+          "name": "Recruiter applicants",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/applications/recruiter/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Review an application",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHORTLISTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the owning recruiter's token. Target status can also be ACCEPTED or REJECTED when permitted.",
+            "url": "{{baseUrl}}/api/applications/recruiter/{{jobId}}/{{applicationId}}/status/"
+          }
+        },
+        {
+          "name": "Download private resume",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Use the applicant's or owning recruiter's token. Save the PDF attachment from the response.",
+            "url": "{{baseUrl}}/api/applications/{{applicationId}}/resume/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Freelancing",
+      "description": "Both account types can post projects. Use a different member account to bid and deliver. Use account-specific access tokens from your local environment.",
+      "item": [
+        {
+          "name": "Browse open projects",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": "{{baseUrl}}/api/projects/?search=dashboard&category=Design&skill=React&currency=USD&min_budget=500&page=1"
+          }
+        },
+        {
+          "name": "Public project details",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/"
+          }
+        },
+        {
+          "name": "My Freelance Projects",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/mine/"
+          }
+        },
+        {
+          "name": "Create project draft",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Build a reporting dashboard\",\n  \"description\": \"Build a responsive prototype and share a delivery link.\",\n  \"category\": \"Design\",\n  \"required_skills\": [\n    \"React\",\n    \"Figma\"\n  ],\n  \"budget_min\": \"500.00\",\n  \"budget_max\": \"900.00\",\n  \"currency\": \"USD\",\n  \"proposal_deadline\": \"{{projectDeadline}}\",\n  \"delivery_days\": 21\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Either account type can post. Copy id into projectId.",
+            "url": "{{baseUrl}}/api/projects/mine/"
+          }
+        },
+        {
+          "name": "My project details",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/"
+          }
+        },
+        {
+          "name": "Edit project",
+          "request": {
+            "method": "PATCH",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Build an accessible responsive prototype and share a delivery link.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/"
+          }
+        },
+        {
+          "name": "Open project",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"OPEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/status/"
+          }
+        },
+        {
+          "name": "Cancel project",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use on a separate open project. It closes and rejects pending proposals.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/status/"
+          }
+        },
+        {
+          "name": "Reopen project or extend an expired deadline",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"OPEN\",\n  \"proposal_deadline\": \"{{projectDeadline}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the project owner's token on a cancelled or expired open project. Set projectDeadline to today or later in UTC (YYYY-MM-DD). The listing terms and proposal statuses are preserved. An existing contract or staff moderation blocks reopening.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/status/"
+          }
+        },
+        {
+          "name": "Archive project",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARCHIVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Drafts, cancelled projects, and completed projects can be archived. New archives record the previous status.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/status/"
+          }
+        },
+        {
+          "name": "Restore archived project",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Use the project owner's token and an empty body. Returns the management record with a private status. Legacy archives use their proposal and contract history. A non-archived project or unsafe history returns 409.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/restore/"
+          }
+        },
+        {
+          "name": "Permanently delete a history-free project",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{projectTitle}}\",\n  \"mode\": \"permanent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the owner token and a disposable project with deletion.mode=permanent. Enter the exact project title, escaping it in JSON if needed. HTTP 200 confirms deletion. HTTP 409 indicates a restriction or changed deletion option.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/delete/"
+          }
+        },
+        {
+          "name": "Delete a project and preserve history",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"{{projectTitle}}\",\n  \"mode\": \"soft\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the owner token and a project with deletion.mode=soft. The listing is removed and cannot reopen or restore. Retained proposal, contract and moderation records stay available to authorized users. Cancel OPEN projects with proposals first.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/delete/"
+          }
+        },
+        {
+          "name": "Freelancing dashboard counts",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Includes status_counts for DRAFT, OPEN, IN_PROGRESS, COMPLETED, CANCELLED and ARCHIVED. The OPEN status count includes expired projects, while open_projects still respects the deadline.",
+            "url": "{{baseUrl}}/api/projects/mine/counts/"
+          }
+        },
+        {
+          "name": "Save project",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/saved/{{projectId}}/"
+          }
+        },
+        {
+          "name": "Saved Freelance Projects",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/saved/"
+          }
+        },
+        {
+          "name": "Remove saved project",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/saved/{{projectId}}/"
+          }
+        },
+        {
+          "name": "Submit proposal",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bid_amount\": \"650.00\",\n  \"duration_days\": 15,\n  \"description\": \"I can deliver an accessible prototype in two milestones.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use a different member account. Copy id into proposalId.",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/proposals/"
+          }
+        },
+        {
+          "name": "My proposals",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/proposals/mine/"
+          }
+        },
+        {
+          "name": "Review project proposals",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/proposals/"
+          }
+        },
+        {
+          "name": "Shortlist proposal",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SHORTLISTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/proposals/{{proposalId}}/status/"
+          }
+        },
+        {
+          "name": "Reject proposal",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJECTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use on a separate bid. Rejection is final.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/proposals/{{proposalId}}/status/"
+          }
+        },
+        {
+          "name": "Accept proposal and create contract",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACCEPTED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the project owner's token. Copy contract_id into contractId.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/proposals/{{proposalId}}/status/"
+          }
+        },
+        {
+          "name": "My active contracts",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/contracts/?status=ACTIVE"
+          }
+        },
+        {
+          "name": "Contract details",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/contracts/{{contractId}}/"
+          }
+        },
+        {
+          "name": "Delivery history",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/projects/contracts/{{contractId}}/submissions/"
+          }
+        },
+        {
+          "name": "Submit work or resubmit",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"The prototype is ready for review.\",\n  \"delivery_links\": [\n    \"https://example.com/prototype\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the freelancer's token. Copy the newest id into submissionId.",
+            "url": "{{baseUrl}}/api/projects/contracts/{{contractId}}/submissions/"
+          }
+        },
+        {
+          "name": "Request a revision",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REVISION_REQUESTED\",\n  \"revision_notes\": \"Add keyboard navigation to the report controls.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the project owner's token.",
+            "url": "{{baseUrl}}/api/projects/contracts/{{contractId}}/submissions/{{submissionId}}/review/"
+          }
+        },
+        {
+          "name": "Approve and complete",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use the project owner's token and the latest submissionId.",
+            "url": "{{baseUrl}}/api/projects/contracts/{{contractId}}/submissions/{{submissionId}}/review/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Skill matching",
+      "description": "Sign in as a member and store the bearer token in accessToken. For the last two requests, use the corresponding listing owner's token.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Search the shared catalog",
+          "request": {
+            "method": "GET",
+            "description": "Copy a skill's id to skillId.",
+            "url": "{{baseUrl}}/api/skills/?search={{skillSearch}}&page=1"
+          }
+        },
+        {
+          "name": "Create or reuse a skill",
+          "request": {
+            "method": "POST",
+            "description": "Returns the existing ID if the normalized name is already in the catalog. Copy the response id to skillId.",
+            "url": "{{baseUrl}}/api/skills/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Python\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read my member profile",
+          "request": {
+            "method": "GET",
+            "description": "View selected skills and career preferences.",
+            "url": "{{baseUrl}}/api/auth/me/"
+          }
+        },
+        {
+          "name": "Select skills and set preferences",
+          "request": {
+            "method": "PATCH",
+            "description": "Replaces the selection. Set skillId to an existing numeric catalog ID and include any other IDs you want to keep.",
+            "url": "{{baseUrl}}/api/auth/me/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skill_ids\": [{{skillId}}],\n  \"experience_years\": 4,\n  \"preferred_location\": \"Pune\",\n  \"preferred_work_mode\": \"HYBRID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Clear selected skills",
+          "request": {
+            "method": "PATCH",
+            "description": "Removes the profile selections while keeping the skills in the shared catalog.",
+            "url": "{{baseUrl}}/api/auth/me/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skill_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Recommended jobs",
+          "request": {
+            "method": "GET",
+            "description": "Open jobs the member has not already applied to, ranked by skill match.",
+            "url": "{{baseUrl}}/api/jobs/recommended/?page=1"
+          }
+        },
+        {
+          "name": "Recommended Freelance Projects",
+          "request": {
+            "method": "GET",
+            "description": "Open projects the member neither owns nor has bid on, ranked by skill match.",
+            "url": "{{baseUrl}}/api/projects/recommended/?page=1"
+          }
+        },
+        {
+          "name": "Check compatibility on a job",
+          "request": {
+            "method": "GET",
+            "description": "Use an open job ID and the member's token.",
+            "url": "{{baseUrl}}/api/jobs/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Check compatibility on a project",
+          "request": {
+            "method": "GET",
+            "description": "Use an open project the member does not own.",
+            "url": "{{baseUrl}}/api/projects/{{projectId}}/"
+          }
+        },
+        {
+          "name": "Review job applicants' compatibility",
+          "request": {
+            "method": "GET",
+            "description": "Use the company owner's recruiter token and a job with an application.",
+            "url": "{{baseUrl}}/api/applications/recruiter/{{jobId}}/"
+          }
+        },
+        {
+          "name": "Review project proposals' compatibility",
+          "request": {
+            "method": "GET",
+            "description": "Use the project owner's token and a project with a proposal.",
+            "url": "{{baseUrl}}/api/projects/mine/{{projectId}}/proposals/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messaging and notifications",
+      "item": [
+        {
+          "name": "List conversations",
+          "request": {
+            "method": "GET",
+            "description": "Use either participant's token. The inbox includes the latest message and each thread's unread count.",
+            "url": "{{baseUrl}}/api/messages/conversations/?page=1"
+          }
+        },
+        {
+          "name": "Open application conversation",
+          "request": {
+            "method": "POST",
+            "description": "Use an eligible record and a participant token. Copy id to conversationId.",
+            "url": "{{baseUrl}}/api/messages/conversations/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context_type\": \"application\",\n  \"context_id\": {{applicationId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Open proposal conversation",
+          "request": {
+            "method": "POST",
+            "description": "Use an eligible record and a participant token. Copy id to conversationId.",
+            "url": "{{baseUrl}}/api/messages/conversations/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context_type\": \"proposal\",\n  \"context_id\": {{proposalId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Open contract conversation",
+          "request": {
+            "method": "POST",
+            "description": "Use an eligible record and a participant token. Copy id to conversationId.",
+            "url": "{{baseUrl}}/api/messages/conversations/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"context_type\": \"contract\",\n  \"context_id\": {{contractId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Conversation details",
+          "request": {
+            "method": "GET",
+            "description": "Reads the conversation and its current send permissions.",
+            "url": "{{baseUrl}}/api/messages/conversations/{{conversationId}}/"
+          }
+        },
+        {
+          "name": "Message history",
+          "request": {
+            "method": "GET",
+            "description": "Lists messages newest first. Follow next for earlier messages.",
+            "url": "{{baseUrl}}/api/messages/conversations/{{conversationId}}/messages/"
+          }
+        },
+        {
+          "name": "Send a message",
+          "request": {
+            "method": "POST",
+            "description": "Sends a plain-text message to the other participant. Copy id to messageId.",
+            "url": "{{baseUrl}}/api/messages/conversations/{{conversationId}}/messages/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Can we discuss the next steps?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mark conversation read",
+          "request": {
+            "method": "POST",
+            "description": "Set messageId to a message in this thread. Only the caller's read position advances.",
+            "url": "{{baseUrl}}/api/messages/conversations/{{conversationId}}/read/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message_id\": {{messageId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unread message count",
+          "request": {
+            "method": "GET",
+            "description": "Counts unread messages across your conversations.",
+            "url": "{{baseUrl}}/api/messages/unread-count/"
+          }
+        },
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "description": "Use the recipient's token and copy an event id to notificationId.",
+            "url": "{{baseUrl}}/api/notifications/?page=1"
+          }
+        },
+        {
+          "name": "Unread notification count",
+          "request": {
+            "method": "GET",
+            "description": "Counts unread notifications for the signed-in recipient.",
+            "url": "{{baseUrl}}/api/notifications/unread-count/"
+          }
+        },
+        {
+          "name": "Mark a notification read",
+          "request": {
+            "method": "POST",
+            "description": "Requires the recipient's token. No body needed.",
+            "url": "{{baseUrl}}/api/notifications/{{notificationId}}/read/"
+          }
+        },
+        {
+          "name": "Mark all notifications read",
+          "request": {
+            "method": "POST",
+            "description": "Marks your current notifications as read. No body needed.",
+            "url": "{{baseUrl}}/api/notifications/read-all/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contract reviews and reports",
+      "item": [
+        {
+          "name": "Public rating and reviews",
+          "request": {
+            "method": "GET",
+            "description": "Lists visible reviews and the rating average. Use a user with public reviews or the token of a linked participant.",
+            "url": "{{baseUrl}}/api/reviews/users/{{reviewUserId}}/?page=1"
+          }
+        },
+        {
+          "name": "Contract review history",
+          "request": {
+            "method": "GET",
+            "description": "Use either participant's bearer token.",
+            "url": "{{baseUrl}}/api/reviews/contracts/{{contractId}}/"
+          }
+        },
+        {
+          "name": "Review your counterparty",
+          "request": {
+            "method": "POST",
+            "description": "The contract must be completed. Submit once per participant.",
+            "url": "{{baseUrl}}/api/reviews/contracts/{{contractId}}/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"feedback\": \"Delivered on schedule.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Your reports",
+          "request": {
+            "method": "GET",
+            "description": "Lists only reports filed by the signed-in account.",
+            "url": "{{baseUrl}}/api/reports/?page=1"
+          }
+        },
+        {
+          "name": "Report a company",
+          "request": {
+            "method": "POST",
+            "description": "Use a record you may access. Copy id into reportId.",
+            "url": "{{baseUrl}}/api/reports/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_type\": \"company\",\n  \"target_id\": {{companyId}},\n  \"reason\": \"Please review this record.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report a job",
+          "request": {
+            "method": "POST",
+            "description": "Use a record you may access. Copy id into reportId.",
+            "url": "{{baseUrl}}/api/reports/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_type\": \"job\",\n  \"target_id\": {{jobId}},\n  \"reason\": \"Please review this record.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report a project",
+          "request": {
+            "method": "POST",
+            "description": "Use a record you may access. Copy id into reportId.",
+            "url": "{{baseUrl}}/api/reports/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_type\": \"project\",\n  \"target_id\": {{projectId}},\n  \"reason\": \"Please review this record.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report a review",
+          "request": {
+            "method": "POST",
+            "description": "Use a record you may access. Copy id into reportId.",
+            "url": "{{baseUrl}}/api/reports/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_type\": \"review\",\n  \"target_id\": {{reviewId}},\n  \"reason\": \"Please review this record.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Report a message",
+          "request": {
+            "method": "POST",
+            "description": "Use a received message from a conversation you participate in. Copy id into reportId.",
+            "url": "{{baseUrl}}/api/reports/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_type\": \"message\",\n  \"target_id\": {{messageId}},\n  \"reason\": \"Please review this record.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff moderation",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "type": "string",
+            "value": "{{staffAccessToken}}"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Staff permissions",
+          "request": {
+            "method": "GET",
+            "description": "Lists the actions and views authorized for this staff account.",
+            "url": "{{baseUrl}}/api/admin/capabilities/"
+          }
+        },
+        {
+          "name": "Dashboard totals",
+          "request": {
+            "method": "GET",
+            "description": "Requires dashboard and model view permissions.",
+            "url": "{{baseUrl}}/api/admin/stats/"
+          }
+        },
+        {
+          "name": "Search accounts",
+          "request": {
+            "method": "GET",
+            "description": "Requires accounts.view_user.",
+            "url": "{{baseUrl}}/api/admin/accounts/?page=1"
+          }
+        },
+        {
+          "name": "Deactivate account",
+          "request": {
+            "method": "PATCH",
+            "description": "Applies to ordinary accounts. Changes are audited and revoke existing sessions.",
+            "url": "{{baseUrl}}/api/admin/accounts/{{reviewUserId}}/status/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false,\n  \"reason\": \"Temporary hold pending verification.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reactivate account",
+          "request": {
+            "method": "PATCH",
+            "description": "The account holder will need a fresh login.",
+            "url": "{{baseUrl}}/api/admin/accounts/{{reviewUserId}}/status/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true,\n  \"reason\": \"Verification completed.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List companies for moderation",
+          "request": {
+            "method": "GET",
+            "description": "Change company to job, project, or review to see another content type.",
+            "url": "{{baseUrl}}/api/admin/content/company/?page=1"
+          }
+        },
+        {
+          "name": "Hide or restore a listing",
+          "request": {
+            "method": "PATCH",
+            "description": "Set hidden to false to resume normal publishing rules.",
+            "url": "{{baseUrl}}/api/admin/content/job/{{jobId}}/visibility/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hidden\": true,\n  \"reason\": \"Listing needs correction.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Verify company",
+          "request": {
+            "method": "PATCH",
+            "description": "Requires companies.change_company and companies.verify_company.",
+            "url": "{{baseUrl}}/api/admin/companies/{{companyId}}/verification/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verified\": true,\n  \"reason\": \"Company details verified.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Pending reports",
+          "request": {
+            "method": "GET",
+            "description": "Requires moderation.view_report.",
+            "url": "{{baseUrl}}/api/admin/reports/?status=PENDING&page=1"
+          }
+        },
+        {
+          "name": "Read reported message evidence",
+          "request": {
+            "method": "POST",
+            "description": "Use a pending message report and both report view and evidence permissions. This access is audited.",
+            "url": "{{baseUrl}}/api/admin/reports/{{reportId}}/evidence/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Investigate the reported message.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Decide report",
+          "request": {
+            "method": "POST",
+            "description": "Use resolve or dismiss, or hide for a listing or review with target moderation permission.",
+            "url": "{{baseUrl}}/api/admin/reports/{{reportId}}/resolve/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"resolve\",\n  \"reason\": \"Completed the report investigation.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "View audit log",
+          "request": {
+            "method": "GET",
+            "description": "Requires moderation.view_auditlog.",
+            "url": "{{baseUrl}}/api/admin/audit/?page=1"
           }
         }
       ]

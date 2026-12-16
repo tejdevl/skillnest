@@ -1,0 +1,27 @@
+.platform-layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); align-items: start; gap: 24px; }
+.platform-sidebar { padding: 12px; color: var(--navy); box-shadow: var(--listing-shadow); }
+.platform-sidebar > p { margin: 4px 8px 10px; font-weight: 750; color: var(--navy); }
+.platform-sidebar nav { display: grid; gap: 3px; }
+.platform-sidebar a {
+  display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 7px 9px; font-size: .9rem; border-radius: 7px;
+}
+.platform-sidebar a:hover { background: var(--navy-hover); }
+.platform-sidebar a[aria-current="page"] { background: var(--navy-tint); color: var(--navy); box-shadow: inset 3px 0 var(--navy-secondary); }
+.platform-sidebar > a { margin-top: 10px; border-top: 1px solid var(--line); }
+.platform-main { min-width: 0; }
+.platform-mobile-nav { display: none; }
+.platform-main .eyebrow { color: var(--navy-secondary); margin-bottom: 5px; }
+.platform-main .project-entries { max-width: none; }
+.platform-main .staff-summary-grid .dashboard-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.platform-main .staff-summary-grid .dashboard-counts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.platform-announcement { margin-bottom: 16px; }
+.platform-announcement h2 { font-size: 1.2rem; }
+.platform-notices { margin-top: 16px; display: grid; gap: 8px; }
+.platform-notices h2 { font-size: 1.05rem; }
+.platform-notices p { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .platform-layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .platform-sidebar nav { display: none; }
+  .platform-mobile-nav { display: block; padding-inline: 8px; }
+  .platform-sidebar a { font-size: .83rem; }
+}
