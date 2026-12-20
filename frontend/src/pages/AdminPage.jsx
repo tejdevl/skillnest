@@ -40,12 +40,17 @@ function Announcements({ userId }) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const values = { title: data.get('title').trim(), body: data.get('body').trim(), is_published: data.has('published') }
+    publish(values, editing)
+  }
+
+  function publish(values, { id, updated_at }) {
     setAction({
+      password: true,
       title: values.is_published ? 'Publish announcement' : 'Save unpublished announcement',
       confirm: values.is_published ? 'Publish' : 'Save unpublished',
-      submit: (reason, signal) => api.request({
-        url: 'admin/platform/announcements/' + (editing.id ? editing.id + '/' : ''),
-        method: editing.id ? 'patch' : 'post', data: { ...values, reason }, signal,
+      submit: (reason, signal, confirmation, credentials) => api.request({
+        url: 'admin/platform/announcements/' + (id ? id + '/' : ''),
+        method: id ? 'patch' : 'post', data: { ...values, reason, ...credentials, expected_update: updated_at }, signal,
       }),
     })
   }
@@ -89,12 +94,18 @@ function Announcements({ userId }) {
         </div>
       </form>}
       <JobRequestStatus request={request} subject="announcements" />
+      {request.data && <p className="platform-count">{request.data.count} {request.data.count === 1 ? 'announcement' : 'announcements'}</p>}
       {request.data?.count === 0 && <EmptyState title="No announcements in this view" />}
       <div className="project-entries">
         {request.data?.results.map((item) => <article className="listing staff-card" key={item.id}>
-          <div className="workspace-heading"><h2>{item.title}</h2><span className="job-badge">{item.is_published ? 'Published' : 'Unpublished'}</span></div>
+          <div className="workspace-heading"><h2>{item.title}</h2><span className="job-badge" data-status={item.is_published ? 'PUBLISHED' : 'DRAFT'}>{item.is_published ? 'Published' : 'Unpublished'}</span></div>
           <p className="job-prose">{item.body}</p>
-          <button className="button secondary" type="button" onClick={() => setEditing(item)}>Edit</button>
+          <div className="job-actions">
+            <button className="button secondary" type="button" onClick={() => setEditing(item)}>Edit</button>
+            <button className="button secondary" type="button" onClick={() => publish({
+              title: item.title, body: item.body, is_published: !item.is_published,
+            }, item)}>{item.is_published ? 'Unpublish' : 'Publish'}</button>
+          </div>
         </article>)}
       </div>
       {request.data && <JobPagination data={request.data} params={params} setParams={setParams} />}

@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, serializers
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from applications.models import Application
@@ -16,6 +16,7 @@ from jobs.models import Job
 from jobs.workflow import WorkflowConflict, change_job_status, lock_job, restore_job
 from reviews.models import Review
 
+from .owner_actions import OwnerActions, DeleteListingInput
 from .models import Announcement, Report
 from .serializers import AccountStateInput, ReasonInput
 from .services import audit, change_account_status
@@ -29,6 +30,7 @@ class IsPlatformOwner(permissions.BasePermission):
 
 
 class AnnouncementInput(ReasonInput):
+    expected_update = serializers.DateTimeField(required=False)
     title = TextField(max_length=150)
     body = TextField(max_length=2000)
     is_published = serializers.BooleanField()
@@ -48,12 +50,9 @@ class PublicAnnouncements(PrivateResponseMixin, generics.GenericAPIView):
         return Response(AnnouncementSerializer(items, many=True).data)
 
 
-class DeleteListingInput(ReasonInput):
-    title = TextField(max_length=150, trim_whitespace=False)
-
-
 class LifecycleInput(ReasonInput):
-    action = serializers.ChoiceField(choices=("close", "cancel", "archive", "restore"))
+    proposal_deadline = serializers.DateField(required=False)
+    action = serializers.ChoiceField(choices=("close", "cancel", "archive", "restore", "reopen"))
 
 
 HISTORY = {
@@ -63,7 +62,7 @@ HISTORY = {
 }
 
 
-class PlatformWorkspace(StaffWorkspace):
+class PlatformWorkspace(OwnerActions, StaffWorkspace):
     permission_classes = [IsPlatformOwner]
 
     def stats(self, request):
@@ -98,11 +97,20 @@ class PlatformWorkspace(StaffWorkspace):
         serializer.is_valid(raise_exception=True)
         filters = dict(serializer.validated_data)
         term = filters.pop("search", "")
+        details = {
+            "applications": {"Company": "job__company__name", "Job ID": "job_id", "Job status": "job__status",
+                             "Updated": "updated_at"},
+            "proposals": {"Project ID": "project_id", "Project status": "project__status", "Bid": "bid_amount",
+                          "Currency": "project__currency", "Days": "duration_days", "Updated": "updated_at"},
+            "contracts": {"Project ID": "project_id", "Proposal ID": "proposal_id", "Owner ID": "project__owner_id",
+                          "Days": "proposal__duration_days", "Completed": "completed_at"},
+        }[kind]
         records = model.objects.filter(**filters, **{title_field + "__icontains": term}).values(
-            "id", "status", "created_at", title_field, member_field,
+            "id", "status", "created_at", title_field, member_field, *details.values(),
         )
         return self.paged(records, lambda item: {
             "id": item["id"], "title": item[title_field], "member_id": item[member_field],
+            "details": {label: item[field] for label, field in details.items()},
             "status": item["status"], "created_at": item["created_at"],
         })
 
@@ -143,11 +151,18 @@ class PlatformWorkspace(StaffWorkspace):
                 restore_job(item, platform_owner=True)
             else:
                 change_job_status(item, Job.Status.CLOSED if action == "close" else Job.Status.ARCHIVED)
-        elif kind == "project" and action in {"cancel", "archive", "restore"}:
+        elif kind == "project" and action in {"cancel", "archive", "restore", "reopen"}:
             item = get_object_or_404(Project.objects.not_deleted().select_for_update(), pk=pk)
             previous = item.status
             if action == "restore":
                 restore_project(item)
+            elif action == "reopen":
+                if item.status not in {Project.Status.CANCELLED, Project.Status.OPEN}:
+                    raise WorkflowConflict("Only cancelled or expired open projects can be reopened.")
+                deadline = serializer.validated_data.get("proposal_deadline")
+                if not deadline:
+                    raise ValidationError({"detail": "Enter a new proposal deadline."})
+                change_project_status(item, Project.Status.OPEN, deadline)
             else:
                 change_project_status(item, Project.Status.CANCELLED if action == "cancel" else Project.Status.ARCHIVED)
         else:
@@ -172,11 +187,14 @@ class PlatformWorkspace(StaffWorkspace):
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
         reason = values.pop("reason")
+        expected = values.pop("expected_update", None)
         if pk is None:
             item = Announcement.objects.create(**values)
             before = {}
         else:
             item = get_object_or_404(Announcement.objects.select_for_update(), pk=pk)
+            if expected and item.updated_at != expected:
+                raise WorkflowConflict("Another administrator changed this announcement. Refresh before continuing.")
             before = {"published": item.is_published}
             for field, value in values.items():
                 setattr(item, field, value)

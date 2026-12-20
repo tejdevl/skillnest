@@ -26,7 +26,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
     django_session, auth_group, auth_group_permissions, companies_company
 TO skillnest_runtime;
 
-GRANT DELETE ON freelancing_project TO skillnest_runtime;
+GRANT DELETE ON accounts_user, accounts_userprofile, jobs_job, freelancing_project TO skillnest_runtime;
 
 DO $$
 DECLARE

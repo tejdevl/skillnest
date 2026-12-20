@@ -299,6 +299,18 @@ Sign in through the frontend. Active accounts with both Django staff and superus
 
 The owner portal uses `/api/admin/platform/` for statistics, accounts, listing moderation and lifecycle actions, history, reports, announcements, and the activity log. Applications, proposals, and contracts show read-only workflow metadata. The report view reveals only the single message in a pending report and records the reason in the audit log. Project deletion uses the marketplace's active-contract, unresolved-bid, and history rules. Announcement publication controls which notices appear on the homepage.
 
+### Advanced owner controls (11.1)
+
+Open [Users](http://localhost:5173/admin/users) as an active staff superuser. All writes under `/api/admin/platform/` use JSON and require your own `current_password` and a nonblank `reason`. Use HTTPS outside loopback. Never store passwords in API collections. The portal throttles confirmation attempts and serializes changes in PostgreSQL. The staff workspace retains its separate, permission-limited endpoints.
+
+- **View Profile** loads a limited professional summary from `GET accounts/{id}/profile/`. The portal excludes resumes, private conversations and profile image files.
+- **Make Superadmin** and **Revoke Superadmin** call `POST accounts/{id}/manage/` with `action` set to `promote` or `revoke`. Promotion requires an active member or recruiter with a usable password. Revocation clears both staff and superuser flags and preserves the marketplace role. Review any separate groups or direct permissions in Django admin. Superuser assignment is read-only in the native editor. You cannot remove yourself or the last active owner. Changes invalidate existing sessions.
+- **Deactivate** is reversible. **Retire account** disables login, discards the password and keeps the records. The immutable retirement event prevents reactivation. **Delete Permanently** removes an eligible account and profile. Both `retire` and `delete` require the exact `email` and removal of assigned privileges first. Owned companies, business history, reports and administrative history block hard deletion. Retirement leaves listings intact, so review them separately.
+- Filter companies independently by lifecycle, verification and moderation. Archive a company or job before using `POST content/{kind}/{id}/delete/` with the exact name or title in `title`. Related records and moderation can block deletion. Projects keep their own guarded deletion endpoint. Reopening via `POST content/project/{id}/lifecycle/` requires `action=reopen` and a valid `proposal_deadline`. Only eligible cancelled or expired open projects qualify. Staff cancellations remain protected.
+- Filter the activity log by `actor_id`, `action`, `target_kind`, and inclusive `start` and `end` dates (YYYY-MM-DD). Reports support `target_kind` and status. Announcements support direct publish and unpublish. Refresh before retrying a conflicting edit.
+
+No migration is needed for 11.1. Restart Django and rebuild the frontend together. For installations using the restricted PostgreSQL role, run `psql -v ON_ERROR_STOP=1 -f deploy/postgres/runtime-grants.sql` from the repository root with the migration role and intended database selected. This adds DELETE on `accounts_user`, `accounts_userprofile`, and `jobs_job`. Both audit tables retain their existing access restrictions.
+
 ### Phase 11 development demo
 
 Run these commands from the workspace root after replacing `<configured database name>` with the database selected by your Django settings.

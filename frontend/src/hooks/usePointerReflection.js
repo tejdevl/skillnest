@@ -75,8 +75,8 @@ export function usePointerReflection(pathname) {
 
       const target = event.type === 'pointerout' ? event.relatedTarget : event.target
       const origin = target instanceof Element ? target : null
-      const hero = origin?.closest('.hero')
-      const next = hero ? [hero] : []
+      const surface = origin?.closest('.hero, .platform-sidebar nav a[aria-current="page"]')
+      const next = surface ? [surface] : []
       if (!next.length && !reflections.size) return
       if (event.clientX === pointerX && event.clientY === pointerY &&
           next.length === hovered.length && next.every((element, index) => element === hovered[index])) return

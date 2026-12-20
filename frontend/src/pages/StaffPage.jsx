@@ -13,6 +13,11 @@ const sections = { stats: 'Overview', reports: 'Reports', accounts: 'Accounts', 
 const contentTypes = { company: 'Companies', job: 'Jobs', project: 'Projects', review: 'Reviews' }
 const statuses = ['PENDING', 'RESOLVED', 'DISMISSED']
 const auditLabels = {
+  account_credentials: 'Account credentials changed',
+  account_deletion: 'Account deleted',
+  account_retired: 'Account retired',
+  job_deletion: 'Job deleted',
+  company_deletion: 'Company deleted',
   account_permissions: 'Account permissions changed',
   announcement_change: 'Announcement saved',
   project_deletion: 'Project deleted',
@@ -45,8 +50,34 @@ const historyStatuses = {
   contracts: ['ACTIVE', 'COMPLETED'],
 }
 
+const lifecycleStatuses = {
+  company: ['ACTIVE', 'ARCHIVED'],
+  job: ['DRAFT', 'PUBLISHED', 'CLOSED', 'ARCHIVED'],
+  project: ['DRAFT', 'OPEN', 'IN_PROGRESS', 'CANCELLED', 'COMPLETED', 'ARCHIVED', 'DELETED'],
+}
+
+function Status({ value }) {
+  return <span className="job-badge" data-status={value}>{value.replaceAll('_', ' ').toLowerCase()}</span>
+}
+
+function Fields({ data }) {
+  return <dl className="platform-fields">
+    {Object.entries(data).filter(([, value]) => value != null && value !== '').map(([key, value]) =>
+      <div key={key}><dt>{key}</dt><dd>{['Updated', 'Joined', 'Completed'].includes(key) ? displayDate(value) : value}</dd></div>)}
+  </dl>
+}
+
+function AccountProfile({ id, userId }) {
+  const request = useApiRequest('admin/platform/accounts/' + id + '/profile/', userId)
+  return <>
+    <JobRequestStatus request={request} subject="profile" />
+    {request.data && <Fields data={request.data} />}
+  </>
+}
+
 export function StaffRecords({ tab, kinds = [], capabilities, userId, platform = false, recordKind }) {
   const [params, setParams] = useSearchParams()
+  const [profile, setProfile] = useState(null)
   const [action, setAction] = useState(null)
   const [notice, setNotice] = useState('')
   const [evidence, setEvidence] = useState(null)
@@ -54,11 +85,11 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
   const listPath = ['content', 'history'].includes(tab) ? tab + '/' + kind : tab
   const base = platform ? 'admin/platform/' : 'admin/'
   const query = new URLSearchParams()
-  for (const key of ['page', 'search', 'role', 'is_active', 'hidden', 'target_kind']) {
+  for (const key of ['page', 'search', 'role', 'is_active', 'hidden', 'verified', 'target_kind', 'rating', 'actor_id', 'action', 'start', 'end']) {
     if (params.has(key)) query.set(key, params.get(key))
   }
   const status = params.get('status') ?? (tab === 'reports' ? 'PENDING' : '')
-  if (status && ['reports', 'history'].includes(tab)) query.set('status', status)
+  if (status && ['reports', 'history', 'content'].includes(tab)) query.set('status', status)
   const request = useApiRequest(base + listPath + '/?' + query, userId)
 
   function filter(key, value) {
@@ -75,9 +106,10 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
     setAction({
       title, confirm: options.confirm || title, description: options.description,
       reportId: options.reportId, evidenceOnly: options.evidenceOnly, confirmation: options.confirmation,
-      submit: (reason, signal, confirmation) => api.request({
+      password: platform, deadline: options.deadline, danger: options.danger || Boolean(options.confirmation),
+      submit: (reason, signal, confirmation, credentials) => api.request({
         url: base + endpoint, method: options.method || 'patch',
-        data: { ...values, reason, ...(options.confirmation ? { title: confirmation } : {}) }, signal,
+        data: { ...values, reason, ...credentials, ...(options.confirmation ? { [options.field || "title"]: confirmation } : {}) }, signal,
       }).then(({ data }) => data),
     })
   }
@@ -88,7 +120,7 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
     } else {
       setEvidence(null)
       setNotice(action.title + ' completed.')
-      if ((result.mode === 'permanent' || (tab === 'reports' && status === 'PENDING'))
+      if ((result.mode === 'permanent' || status || query.has('hidden') || query.has('verified') || query.has('is_active'))
         && request.data.results.length === 1 && Number(query.get('page')) > 1) {
         const next = new URLSearchParams(params)
         next.set('page', String(Number(query.get('page')) - 1))
@@ -102,15 +134,37 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
 
   function accountCard(item) {
     const enable = !item.is_active
+    const other = item.id !== userId && !item.retired
+    const manage = (action, label, description, exact = false) => decide(label, 'accounts/' + item.id + '/manage/',
+      { action }, { method: 'post', field: 'email', confirmation: exact ? item.email : undefined,
+        danger: action !== 'promote', description: item.email + ' — ' + description })
     return (
       <>
         <h2>{item.name || item.email}</h2>
-        <p>{item.name && item.email + ' · '}#{item.id} · {item.is_superuser ? 'Superuser' : item.is_staff ? 'Staff' : item.role === 'RECRUITER' ? 'Recruiter' : 'Member'} · {item.is_active ? 'Active' : 'Suspended'}</p>
-        {capabilities.account_status && (platform || !item.is_protected) && item.id !== userId &&
-          <button className="button secondary" type="button" onClick={() => decide(
+        <p>{item.name && item.email + ' · '}#{item.id} · {item.is_superuser ? 'Superuser' : item.is_staff ? 'Staff' : item.role === 'RECRUITER' ? 'Recruiter' : 'Member'} · <Status value={item.retired ? 'RETIRED' : item.is_active ? 'ACTIVE' : 'SUSPENDED'} /></p>
+        <div className="job-actions">
+        {platform && <button type="button" className="button secondary" aria-expanded={profile === item.id}
+          onClick={() => setProfile(profile === item.id ? null : item.id)}>{profile === item.id ? 'Close profile' : 'View Profile'}</button>}
+        {platform && other && (item.is_superuser || item.can_promote) &&
+          <button type="button" className={'button ' + (item.is_superuser ? 'danger-outline' : 'primary')}
+            onClick={() => item.is_superuser
+              ? manage('revoke', 'Revoke Superadmin', 'Remove staff and owner access. The marketplace role stays unchanged.')
+              : manage('promote', 'Make Superadmin', 'Grant full platform and Django administration access. Existing sessions will end.')}>
+            {item.is_superuser ? 'Revoke Superadmin' : 'Make Superadmin'}
+          </button>}
+        {capabilities.account_status && (platform || !item.is_protected) && other &&
+          <button className={'button ' + (enable ? 'secondary' : 'danger-outline')} type="button" onClick={() => decide(
             enable ? 'Activate account' : 'Deactivate account', 'accounts/' + item.id + '/status/', { active: enable }, {
-              description: enable ? 'The account holder can sign in again.' : 'Current sessions will be revoked.',
+              danger: !enable, description: enable ? 'The account holder can sign in again.' : 'Current sessions will be revoked.',
             })}>{enable ? 'Activate' : 'Deactivate'}</button>}
+        {platform && other && !item.is_protected && <>
+          <button type="button" className="button danger-outline" onClick={() => manage('retire', 'Retire account',
+            'Permanently disable sign-in and retain related history.', true)}>Retire account</button>
+          <button type="button" className="button danger-outline" onClick={() => manage('delete', 'Delete Permanently',
+            'Remove this account and profile irreversibly. If protected history exists, use Retire account instead.', true)}>Delete Permanently</button>
+        </>}
+        </div>
+        {platform && profile === item.id && <AccountProfile id={item.id} userId={userId} />}
       </>
     )
   }
@@ -128,7 +182,10 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
           <h2>{item.title}</h2>
           {item.hidden && <span className="job-badge">Hidden by moderation</span>}
         </div>
-        <p>#{item.id}{item.status && ' · ' + item.status.toLowerCase()}{item.verified && ' · Verified'}</p>
+        <p>#{item.id} {item.status && <Status value={item.status} />} {kind === 'company' && <Status value={item.verified ? 'VERIFIED' : 'UNVERIFIED'} />}</p>
+        {item.rating && <p>Reviewer · {item.reviewer || 'User'} #{item.reviewer_id} · Recipient #{item.recipient_id} · Contract #{item.contract_id}</p>}
+        {platform && item.deletion?.reason && item.status !== 'DELETED' && <p>{item.deletion.reason}</p>}
+        {platform && item.status === 'ARCHIVED' && item.can_delete === false && <p>Moderation or related records prevent permanent deletion.</p>}
         {item.rating && <p className="job-prose">{item.rating} out of 5 · {item.feedback}</p>}
         <div className="job-actions">
           {lifecycle && <button className="button secondary" type="button" onClick={() => decide(
@@ -140,7 +197,15 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
             'content/' + kind + '/' + item.id + '/visibility/', { hidden: !item.hidden }, {
               description: item.hidden ? 'Normal publishing rules will apply again.' : 'Existing related records will be kept.',
             })}>{item.hidden ? 'Restore visibility' : 'Hide content'}</button>}
-          {platform && kind === 'project' && !item.hidden && !['DELETED', 'IN_PROGRESS'].includes(item.status) &&
+          {platform && item.can_delete && <button type="button" className="button danger-outline" onClick={() => decide(
+            'Delete Permanently', 'content/' + kind + '/' + item.id + '/delete/', {}, {
+              method: 'post', confirmation: item.title, description: 'This permanently removes the archived ' + kind + '.',
+            })}>Delete Permanently</button>}
+          {platform && item.can_reopen && <button type="button" className="button primary" onClick={() => decide(
+            'Reopen project', 'content/project/' + item.id + '/lifecycle/', { action: 'reopen' }, {
+              method: 'post', deadline: item.deadline, description: 'Reopen this project to new proposals.',
+            })}>Reopen project</button>}
+          {platform && item.deletion?.mode &&
             <button className="button danger-outline" type="button" onClick={() => decide(
               'Delete project safely', 'projects/' + item.id + '/delete/', {}, {
                 description: 'The project will be removed from the marketplace. Existing protected history determines whether the record is retained.',
@@ -166,7 +231,7 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
     return (
       <>
         <div className="workspace-heading">
-          <h2>{item.subject}</h2><span className="job-badge">{item.status.toLowerCase()}</span>
+          <h2>{item.subject}</h2><Status value={item.status} />
         </div>
         <p>Report #{item.id} · {item.target_type} #{item.target_id} · Reporter #{item.reporter_id} · Reported {displayDate(item.created_at)}</p>
         <p className="job-prose">{item.reason}</p>
@@ -214,8 +279,9 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
 
   const renderRecord = { accounts: accountCard, content: contentCard, reports: reportCard, audit: auditCard,
     history: (item) => <>
-      <div className="workspace-heading"><h2>{item.title}</h2><span className="job-badge">{item.status.toLowerCase()}</span></div>
+      <div className="workspace-heading"><h2>{item.title}</h2><Status value={item.status} /></div>
       <p>Record #{item.id} · Member #{item.member_id} · Created {displayDate(item.created_at)}</p>
+      <details><summary>View details</summary><Fields data={item.details} /></details>
     </>,
   }[tab]
 
@@ -241,6 +307,19 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
         {platform && tab === 'accounts' && selectFilter('Role', 'role', [['MEMBER', 'Member'], ['RECRUITER', 'Recruiter']])}
         {platform && tab === 'accounts' && selectFilter('Account status', 'is_active', [['true', 'Active'], ['false', 'Suspended']])}
         {platform && tab === 'content' && selectFilter('Visibility', 'hidden', [['false', 'Not hidden'], ['true', 'Hidden']])}
+        {platform && tab === 'content' && lifecycleStatuses[kind] && selectFilter('Status', 'status',
+          lifecycleStatuses[kind].map(value => [value, value.replaceAll('_', ' ').toLowerCase()]))}
+        {platform && kind === 'company' && selectFilter('Verification', 'verified', [['true', 'Verified'], ['false', 'Unverified']])}
+        {platform && kind === 'review' && selectFilter('Rating', 'rating', [5, 4, 3, 2, 1].map(value => [value, value + ' / 5']))}
+        {platform && tab === 'reports' && selectFilter('Reported type', 'target_kind',
+          [...Object.keys(contentTypes), 'message'].map(value => [value, value]))}
+        {platform && tab === 'audit' && <>
+          {selectFilter('Action', 'action', Object.entries(auditLabels))}
+          <label>Administrator ID<input type="number" min="1" value={params.get('actor_id') || ''}
+            onChange={event => filter('actor_id', event.target.value)} /></label>
+          {['start', 'end'].map(key => <label key={key}>{key === 'start' ? 'From' : 'Through'}
+            <input type="date" value={params.get(key) || ''} onChange={event => filter(key, event.target.value)} /></label>)}
+        </>}
         {platform && tab === 'audit' && selectFilter('Record type', 'target_kind',
           ['user', 'company', 'job', 'project', 'review', 'report', 'announcement'].map((value) => [value, value]))}
         {tab === 'history' && selectFilter('Status', 'status', historyStatuses[kind].map((value) => [value, value.toLowerCase()]), status)}
@@ -255,6 +334,7 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
       {notice && <p className="form-notice" role="status">{notice}</p>}
       <JobRequestStatus request={request} subject={tab === 'history' ? kind : sections[tab].toLowerCase()} />
       {tab === 'stats' && request.data && <Stats data={request.data} />}
+      {platform && request.data?.results && <p className="platform-count" role="status">{request.data.count} {request.data.count === 1 ? 'result' : 'results'}</p>}
       {request.data?.count === 0 && <p>No records match this view.</p>}
       {request.data?.results?.length > 0 && (
         <div className="project-entries">

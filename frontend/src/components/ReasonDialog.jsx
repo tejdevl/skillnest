@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useModalFocus } from '../hooks/useModalFocus'
 import { jobError } from '../utils/jobFields'
-import { FormField } from './FormFields'
+import { FormField, PasswordField } from './FormFields'
 
 export function ReasonDialog({ action, onCancel, onSuccess }) {
   const dialog = useRef(null)
@@ -23,7 +23,7 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
       return
     }
     if (action.confirmation && confirmation !== action.confirmation) {
-      setError('Type the exact listing title to continue.')
+      setError('Type the exact value shown to continue.')
       return
     }
     const controller = new AbortController()
@@ -31,10 +31,15 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
     setBusy(true)
     setError('')
     try {
-      const result = await action.submit(reason, controller.signal, confirmation)
+      const result = await action.submit(reason, controller.signal, confirmation, {
+        ...(action.password && { current_password: fields.get('current_password') }),
+        ...(action.deadline && { proposal_deadline: fields.get('deadline') }),
+      })
       if (!controller.signal.aborted) onSuccess(result)
     } catch (error) {
-      if (!controller.signal.aborted) setError(jobError(error, 'We couldn’t complete this action.'))
+      if (!controller.signal.aborted) setError(jobError(error,
+        Object.values(error.response?.data || {}).flat().find(value => typeof value === 'string' && value.length > 1)
+        || 'We couldn’t complete this action.'))
     } finally {
       request.current = null
       if (!controller.signal.aborted) setBusy(false)
@@ -50,15 +55,19 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
         <h2 id="decision-title">{action.title}</h2>
         {action.description && <p>{action.description}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
-        {action.confirmation && <FormField name="confirmation" label="Type the exact listing title">
-          <input id="confirmation" name="confirmation" required maxLength={150} disabled={busy} />
+        {action.confirmation && <FormField name="confirmation" label={`Type exactly — ${action.confirmation}`}>
+          <input id="confirmation" name="confirmation" required maxLength={254} autoComplete="off" disabled={busy} />
         </FormField>}
+        {action.deadline && <FormField name="deadline" label="New proposal deadline">
+          <input type="date" name="deadline" id="deadline" required disabled={busy} defaultValue={action.deadline} />
+        </FormField>}
+        {action.password && <PasswordField name="current_password" label="Your current password" autoComplete="current-password" disabled={busy} />}
         <FormField name="decision-reason" label="Reason">
           <textarea id="decision-reason" name="reason" rows={4} required maxLength={1000} disabled={busy} />
         </FormField>
         <div className="form-actions">
           <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Cancel</button>
-          <button type="submit" className="button primary" disabled={busy}>{busy ? 'Saving…' : action.confirm}</button>
+          <button type="submit" className={action.danger ? 'button danger-outline' : 'button primary'} disabled={busy}>{busy ? 'Saving…' : action.confirm}</button>
         </div>
       </form>
     </dialog>

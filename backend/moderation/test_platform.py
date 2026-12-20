@@ -1,3 +1,4 @@
+from secrets import token_urlsafe
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -21,7 +22,8 @@ ROOT = "/api/admin/platform/"
 class PlatformTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.owner = User.objects.create_superuser(email="owner@example.test")
+        cls.password = token_urlsafe()
+        cls.owner = User.objects.create_superuser(password=cls.password, email="owner@example.test")
         cls.member = User.objects.create_user(email="member@example.test")
         cls.staff = User.objects.create_user(email="staff@example.test", is_staff=True)
         cls.company = Company.objects.create(owner=cls.owner, name="Example studio", slug="example-studio")
@@ -47,18 +49,18 @@ class PlatformTests(APITestCase):
     def test_owner_suspension_restore_verification_and_audit_search(self):
         self.client.force_authenticate(self.owner)
         path = f"{ROOT}accounts/{self.staff.pk}/status/"
-        self.assertEqual(self.client.patch(path, {"active": False, "reason": "Offboarding"}, format="json").status_code, 200)
+        self.assertEqual(self.client.patch(path, {"current_password": self.password, "active": False, "reason": "Offboarding"}, format="json").status_code, 200)
         self.staff.refresh_from_db()
         self.assertFalse(self.staff.is_active)
         self.assertEqual(self.staff.session_version, 1)
-        self.assertEqual(self.client.patch(path, {"active": True, "reason": "Restored"}, format="json").status_code, 200)
+        self.assertEqual(self.client.patch(path, {"current_password": self.password, "active": True, "reason": "Restored"}, format="json").status_code, 200)
         self.assertEqual(self.client.patch(f"{ROOT}accounts/{self.owner.pk}/status/",
-                                          {"active": False, "reason": "Self"}, format="json").status_code, 403)
+                                          {"current_password": self.password, "active": False, "reason": "Self"}, format="json").status_code, 403)
         self.assertEqual(self.client.patch(f"{ROOT}companies/{self.company.pk}/verification/",
-                                          {"verified": True, "reason": "Manual review"}, format="json").status_code, 200)
+                                          {"current_password": self.password, "verified": True, "reason": "Manual review"}, format="json").status_code, 200)
         for action in ("archive", "restore"):
             result = self.client.post(f"{ROOT}content/company/{self.company.pk}/lifecycle/",
-                                      {"action": action, "reason": "Availability check"}, format="json")
+                                      {"current_password": self.password, "action": action, "reason": "Availability check"}, format="json")
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.data["active"], action == "restore")
         self.assertEqual(self.client.get(ROOT + "audit/", {"search": "Offboarding", "target_kind": "user"}).data["count"], 1)
@@ -67,15 +69,15 @@ class PlatformTests(APITestCase):
     def test_project_deletion_requires_exact_title_and_preserves_protected_records(self):
         self.client.force_authenticate(self.owner)
         path = f"{ROOT}projects/{self.project.pk}/delete/"
-        self.assertEqual(self.client.post(path, {"title": "Wrong", "reason": "Housekeeping"}, format="json").status_code, 400)
-        result = self.client.post(path, {"title": self.project.title, "reason": "Housekeeping"}, format="json")
+        self.assertEqual(self.client.post(path, {"current_password": self.password, "title": "Wrong", "reason": "Housekeeping"}, format="json").status_code, 400)
+        result = self.client.post(path, {"current_password": self.password, "title": self.project.title, "reason": "Housekeeping"}, format="json")
         self.assertEqual(result.data, {"mode": "permanent"})
         self.assertFalse(Project.objects.filter(pk=self.project.pk).exists())
         self.assertTrue(AuditLog.objects.filter(action="project_deletion", target_id=self.project.pk).exists())
 
     def test_announcement_publication_and_privacy(self):
         self.client.force_authenticate(self.owner)
-        data = {"title": "Market update", "body": "Fictional maintenance notice.", "is_published": False,
+        data = {"current_password": self.password, "title": "Market update", "body": "Fictional maintenance notice.", "is_published": False,
                 "reason": "Prepare a maintenance update"}
         result = self.client.post(ROOT + "announcements/", data, format="json")
         self.assertEqual(result.status_code, 201)

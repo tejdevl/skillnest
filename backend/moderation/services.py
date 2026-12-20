@@ -100,6 +100,8 @@ def change_account_status(actor, pk, active, reason, *, allow_privileged=False):
         raise PermissionDenied("Only ordinary accounts can be changed here.")
     if losing_last_owner(target, active=active, staff=target.is_staff, superuser=target.is_superuser):
         raise WorkflowConflict("At least one active superuser must remain.")
+    if active and AuditLog.objects.filter(action="account_retired", target_kind="user", target_id=pk).exists():
+        raise WorkflowConflict("Retired accounts cannot be reactivated.")
     if target.is_active != active:
         target.is_active = active
         target.session_version += 1

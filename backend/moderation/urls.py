@@ -7,6 +7,9 @@ from .platform import PlatformWorkspace, PublicAnnouncements
 urlpatterns = [
     path("announcements/", PublicAnnouncements.as_view()),
     path("admin/platform/stats/", PlatformWorkspace.as_view({"get": "stats"})),
+    path("admin/platform/accounts/<int:pk>/profile/", PlatformWorkspace.as_view({"get": "account_profile"})),
+    path("admin/platform/accounts/<int:pk>/manage/", PlatformWorkspace.as_view({"post": "account_manage"})),
+    path("admin/platform/content/<str:kind>/<int:pk>/delete/", PlatformWorkspace.as_view({"post": "listing_delete"})),
     path("admin/platform/accounts/", PlatformWorkspace.as_view({"get": "accounts"})),
     path("admin/platform/accounts/<int:pk>/status/", PlatformWorkspace.as_view({"patch": "account_status"})),
     path("admin/platform/content/<str:kind>/", PlatformWorkspace.as_view({"get": "content"})),

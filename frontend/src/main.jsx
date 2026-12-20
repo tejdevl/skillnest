@@ -20,7 +20,6 @@ import { RecommendationsPage } from './pages/RecommendationsPage'
 import { MessagesPage } from './pages/MessagesPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 import { MyReportsPage, PublicReviewsPage } from './pages/ReviewPages'
-import { StaffPage } from './pages/StaffPage'
 import { LoadingState } from './components/PageStatus'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
@@ -30,6 +29,7 @@ import './styles.css'
 import './product.css'
 import './admin.css'
 
+const StaffPage = lazy(() => import('./pages/StaffPage').then(module => ({ default: module.StaffPage })))
 const AdminPage = lazy(() => import('./pages/AdminPage').then((module) => ({ default: module.AdminPage })))
 
 createRoot(document.getElementById('root')).render(
@@ -63,7 +63,7 @@ createRoot(document.getElementById('root')).render(
               <Route path="dashboard/contracts" element={<ContractsPage />} />
               <Route path="dashboard/contracts/:id" element={<ContractDetailPage />} />
               <Route element={<ProtectedRoute staff />}>
-                <Route path="staff" element={<StaffPage />} />
+                <Route path="staff" element={<Suspense fallback={<LoadingState subject="staff workspace" />}><StaffPage /></Suspense>} />
               </Route>
               <Route element={<ProtectedRoute owner />}>
                 <Route path="admin/:section?" element={<Suspense fallback={<div className="shell interior">
