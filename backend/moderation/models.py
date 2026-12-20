@@ -65,6 +65,19 @@ class Report(models.Model):
 
 
 class AuditLog(models.Model):
+    @classmethod
+    def outstanding(cls, kind, target_id, action, release, **criteria):
+        # A release only clears earlier events on this exact target.
+        released = cls.objects.filter(target_kind=kind, target_id=models.OuterRef("target_id"),
+                                      action=release, pk__gt=models.OuterRef("pk"))
+        return cls.objects.filter(target_kind=kind, target_id=target_id, action=action, **criteria).filter(
+            ~models.Exists(released)
+        )
+
+    @classmethod
+    def retirement(cls, user_id):
+        return cls.outstanding("user", user_id, "account_retired", "account_unretired")
+
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
     action = models.CharField(max_length=36)
     target_kind = models.CharField(max_length=12)

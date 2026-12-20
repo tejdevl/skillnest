@@ -104,7 +104,7 @@ class AccountAdmin(UserAdmin):
         if obj is None:
             return ()
         readonly = ["last_login", "date_joined", "is_superuser"]
-        if AuditLog.objects.filter(action="account_retired", target_kind="user", target_id=obj.pk).exists():
+        if AuditLog.retirement(obj.pk).exists():
             readonly.extend(["is_active", "is_staff", "groups", "user_permissions"])
         if not request.user.is_superuser:
             readonly.extend(["email", "password", "role", "is_staff", "is_superuser", "groups", "user_permissions"])
@@ -128,7 +128,7 @@ class AccountAdmin(UserAdmin):
                     or not actor.check_password(request.POST.get("current_password", ""))):
                 raise PermissionDenied
             target = User.objects.select_for_update().filter(pk=id).first()
-            if (not target or AuditLog.objects.filter(action="account_retired", target_kind="user", target_id=id).exists()
+            if (not target or AuditLog.retirement(id).exists()
                     or (target.is_superuser and request.POST.get("usable_password") == "false")):
                 raise PermissionDenied
         response = super().user_change_password(request, id, form_url)

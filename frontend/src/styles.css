@@ -98,17 +98,6 @@ nav, .header-actions { gap: clamp(12px, 3vw, 32px); }
 nav a, .header-actions > a:not(.button) { color: var(--muted); font-weight: 600; }
 .site-header a[aria-current="page"] { position: relative; text-decoration: none; }
 .site-header a[aria-current="page"]:not(.button) { color: var(--navy); }
-.site-header a[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: -5px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--metal-accent);
-  pointer-events: none;
-}
-.site-header .button[aria-current="page"]::after { inset-inline: 9px; }
 .button { width: fit-content; min-height: 44px; justify-content: center; gap: 9px; border: 1px solid transparent; border-radius: 9px; padding: 9px 17px; font-weight: 700; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
@@ -262,8 +251,11 @@ p.account-switch { margin: 21px 0 0; }
 .company-dialog .form-actions { justify-content: flex-end; }
 .company-dialog #action-confirmation { min-height: 44px; }
 .project-confirmation-title { white-space: pre-wrap; }
-.danger { color: var(--surface); background: var(--danger); }
-.danger-outline { color: var(--danger-text); background: var(--surface); border-color: var(--danger-line); }
+.danger, .danger-outline, .action-menu-panel button.action-menu-danger {
+  color: var(--navy); background: var(--navy-hover); border: 1px solid var(--navy-secondary);
+}
+.decision-warning { padding: 10px 12px; border-left: 3px solid var(--danger); color: var(--danger-text); background: var(--danger-surface); }
+.company-dialog { max-height: 90dvh; overflow-y: auto; }
 .company-logo {
   display: grid; place-items: center; flex: 0 0 auto; width: 52px; height: 52px;
   border-radius: 12px; color: var(--navy); background: var(--navy-tint); overflow: hidden;
@@ -536,7 +528,7 @@ summary { width: fit-content; cursor: pointer; color: var(--navy); }
   border: 0; border-radius: 6px; background: transparent; color: var(--navy-ink); font: inherit; font-size: .87rem;
   font-weight: 650; text-decoration: none; overflow-wrap: anywhere;
 }
-.action-menu-panel button.action-menu-danger { color: var(--danger-text); }
+
 .action-menu-panel :is(button, a[href]):focus-visible { outline-offset: -3px; }
 
 footer { border-top: 1px solid var(--line); background: var(--surface); }
@@ -769,8 +761,7 @@ input[type="file"]::file-selector-button {
   :is(.secondary:is(button:enabled, a[href]), .report-inline:enabled, .password-field button:enabled):hover {
     background-color: var(--navy-hover);
   }
-  .danger:enabled:hover { background: var(--danger-hover); }
-  .danger-outline:enabled:hover { background: var(--danger-surface); }
+  :is(.danger, .danger-outline):enabled:hover { background: var(--silver-blue); box-shadow: var(--listing-shadow); }
 
   .dashboard-link:hover {
     transform: var(--list-lift);
@@ -789,7 +780,7 @@ input[type="file"]::file-selector-button {
     transform: none;
     background-color: var(--navy-hover);
   }
-  .action-menu-panel .action-menu-danger:enabled:hover { background-color: var(--danger-surface); }
+  .action-menu-panel .action-menu-danger:enabled:hover { background-color: var(--silver-blue); }
   :is(a[href].communication-icon, button.communication-icon:enabled, .channel-list a):hover {
     color: var(--navy-ink);
     background: var(--navy-tint);

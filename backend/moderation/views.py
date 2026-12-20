@@ -11,10 +11,10 @@ from accounts.models import User
 from companies.models import Company
 from config.private_views import InboxPagination, PrivateResponseMixin
 from config.serializers import TextField
-from freelancing.deletion import deletion_policy, with_deletion_history
+from freelancing.deletion import deletion_policy
 from freelancing.models import Contract, Project
 from jobs.models import Job
-from jobs.workflow import WorkflowConflict
+from jobs.workflow import WorkflowConflict, can_reopen_job, job_restore_block
 from messaging.models import Message
 from messaging.workflow import conversations_for
 from reviews.models import Review
@@ -26,7 +26,7 @@ from .serializers import (
 )
 from .services import (
     CONTENT_MODELS, audit, authorized, change_account_status, change_content, model_permission, require, resolve_report,
-    verify_company,
+    verify_company, can_release_project, project_history,
 )
 
 
@@ -83,7 +83,7 @@ def account_row(user):
     }
 
 
-def content_row(kind, item):
+def content_row(kind, item, *, owner=False):
     row = {"id": item.pk, "hidden": item.is_moderated}
     if kind == ReportTarget.COMPANY:
         row.update(title=item.name, verified=item.is_verified, status="ACTIVE" if item.is_active else "ARCHIVED")
@@ -96,13 +96,23 @@ def content_row(kind, item):
         row.update(title=item.title, status=item.status)
     if kind == ReportTarget.PROJECT:
         row.update(deletion=deletion_policy(item), deadline=item.proposal_deadline,
+                   can_release=can_release_project(item),
                    can_reopen=item.status in {"CANCELLED", "OPEN"} and not item.opening_block())
     if kind == ReportTarget.JOB:
-        row.update(can_delete=item.status == Job.Status.ARCHIVED and not (
-            item.is_moderated or item.company.is_moderated or item.has_dependencies
-        ))
+        row.update(deadline=item.deadline, can_reopen=can_reopen_job(item),
+                   can_restore=job_restore_block(item, platform_owner=True) is None,
+                   dependencies={"applications": item.application_count, "bookmarks": item.bookmark_count,
+                                 "reports": item.has_reports},
+                   can_delete=item.status == Job.Status.ARCHIVED and not (
+                       item.is_moderated or item.company.is_moderated or item.application_count
+                       or item.bookmark_count or item.has_reports
+                   ))
     if kind == ReportTarget.COMPANY:
-        row.update(can_delete=not (item.is_active or item.is_moderated or item.has_dependencies))
+        row.update(dependencies={"jobs": item.job_count, "reports": item.report_count},
+                   can_delete=not (item.is_active or item.is_moderated or item.job_count or item.report_count))
+    if not owner:
+        row.pop("dependencies", None)
+        row.pop("can_release", None)
     return row
 
 
@@ -113,6 +123,7 @@ class SearchFilter(serializers.Serializer):
 class AccountFilter(SearchFilter):
     role = serializers.ChoiceField(choices=User.Role.choices, required=False)
     is_active = serializers.BooleanField(required=False)
+    retired = serializers.BooleanField(required=False)
 
 
 class ContentFilter(SearchFilter):
@@ -185,7 +196,7 @@ class StaffWorkspace(PrivateResponseMixin, viewsets.GenericViewSet):
         filters = dict(query.validated_data)
         term = filters.pop("search", "")
         accounts = User.objects.order_by("pk").annotate(
-            retired=Exists(AuditLog.objects.filter(action="account_retired", target_kind="user", target_id=OuterRef("pk"))),
+            retired=Exists(AuditLog.retirement(OuterRef("pk"))),
             has_groups=Exists(User.groups.through.objects.filter(user_id=OuterRef("pk"))),
             has_direct_permissions=Exists(User.user_permissions.through.objects.filter(user_id=OuterRef("pk"))),
         ).filter(Q(email__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term), **filters)
@@ -213,8 +224,7 @@ class StaffWorkspace(PrivateResponseMixin, viewsets.GenericViewSet):
         filters = query.validated_data
         status = filters.get("status")
         if kind == ReportTarget.COMPANY:
-            queryset = queryset.annotate(has_dependencies=Exists(Job.objects.filter(company_id=OuterRef("pk"))) |
-                                         Exists(Report.objects.filter(company_id=OuterRef("pk"))))
+            queryset = queryset.annotate(job_count=Count("jobs", distinct=True), report_count=Count("reports", distinct=True))
             if status:
                 queryset = queryset.filter(is_active=status == "ACTIVE")
             if "verified" in filters:
@@ -224,21 +234,19 @@ class StaffWorkspace(PrivateResponseMixin, viewsets.GenericViewSet):
             if "rating" in filters:
                 queryset = queryset.filter(rating=filters["rating"])
         elif kind == ReportTarget.JOB:
-            from applications.models import Application
-            from jobs.models import SavedJob
             queryset = queryset.select_related("company").annotate(
-                has_dependencies=Exists(Application.objects.filter(job_id=OuterRef("pk"))) |
-                Exists(SavedJob.objects.filter(job_id=OuterRef("pk"))) | Exists(Report.objects.filter(job_id=OuterRef("pk")))
+                application_count=Count("applications", distinct=True), bookmark_count=Count("bookmarks", distinct=True),
+                has_reports=Exists(Report.objects.filter(job_id=OuterRef("pk")))
             )
             if status:
                 queryset = queryset.filter(status=status)
         else:
-            queryset = with_deletion_history(queryset.with_opening_history().select_related("contract"))
+            queryset = project_history(queryset)
             if status == "DELETED":
                 queryset = queryset.filter(deleted_at__isnull=False)
             elif status:
                 queryset = queryset.not_deleted().filter(status=status)
-        return self.paged(queryset, lambda item: content_row(kind, item))
+        return self.paged(queryset, lambda item: content_row(kind, item, owner=request.user.is_superuser))
 
     def moderation(self, request, kind, pk):
         model = get_content_model(kind)

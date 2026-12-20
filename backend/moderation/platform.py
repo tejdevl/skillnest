@@ -13,13 +13,13 @@ from freelancing.deletion import delete_project, deletion_policy, with_deletion_
 from freelancing.models import Contract, Project, Proposal
 from freelancing.workflow import change_project_status, restore_project
 from jobs.models import Job
-from jobs.workflow import WorkflowConflict, change_job_status, lock_job, restore_job
+from jobs.workflow import WorkflowConflict, change_job_status, lock_job, reopen_job, restore_job, staff_job_archives
 from reviews.models import Review
 
 from .owner_actions import OwnerActions, DeleteListingInput
 from .models import Announcement, Report
 from .serializers import AccountStateInput, ReasonInput
-from .services import audit, change_account_status
+from .services import audit, can_release_project, change_account_status, project_history
 from .views import SearchFilter, StaffWorkspace
 
 
@@ -51,8 +51,10 @@ class PublicAnnouncements(PrivateResponseMixin, generics.GenericAPIView):
 
 
 class LifecycleInput(ReasonInput):
+    deadline = serializers.DateField(required=False)
+    title = TextField(max_length=150, trim_whitespace=False, required=False)
     proposal_deadline = serializers.DateField(required=False)
-    action = serializers.ChoiceField(choices=("close", "cancel", "archive", "restore", "reopen"))
+    action = serializers.ChoiceField(choices=("close", "cancel", "archive", "restore", "reopen", "release"))
 
 
 HISTORY = {
@@ -134,6 +136,10 @@ class PlatformWorkspace(OwnerActions, StaffWorkspace):
         serializer = LifecycleInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         action = serializer.validated_data["action"]
+        for field, expected in (("deadline", ("job", "reopen")), ("proposal_deadline", ("project", "reopen")),
+                                ("title", ("project", "release"))):
+            if field in serializer.validated_data and (kind, action) != expected:
+                raise ValidationError({"detail": f"Unexpected field for this action: {field}."})
         reason = serializer.validated_data["reason"]
         if kind == "company" and action in {"archive", "restore"}:
             item = get_object_or_404(Company.objects.select_for_update(), pk=pk)
@@ -144,16 +150,32 @@ class PlatformWorkspace(OwnerActions, StaffWorkspace):
                 audit(request.user, "company_availability", kind, pk, reason, {"active": previous}, {"active": item.is_active})
             return Response({"active": item.is_active})
 
-        if kind == "job" and action in {"close", "archive", "restore"}:
+        if kind == "job" and action in {"close", "archive", "restore", "reopen"}:
             item = lock_job(Job.objects.all(), pk)
             previous = item.status
+            if action == "reopen":
+                old = item.deadline.isoformat()
+                reopen_job(item, serializer.validated_data.get("deadline"))
+                audit(request.user, "listing_status", kind, pk, reason,
+                      {"status": previous, "deadline": old}, {"status": item.status, "deadline": item.deadline.isoformat()})
+                return Response({"status": item.status, "deadline": item.deadline})
             if action == "restore":
                 restore_job(item, platform_owner=True)
+                if staff_job_archives(pk).exists():
+                    audit(request.user, "job_release", kind, pk, reason, {"staff_archived": True}, {"staff_archived": False})
             else:
                 change_job_status(item, Job.Status.CLOSED if action == "close" else Job.Status.ARCHIVED)
-        elif kind == "project" and action in {"cancel", "archive", "restore", "reopen"}:
+        elif kind == "project" and action in {"cancel", "archive", "restore", "reopen", "release"}:
             item = get_object_or_404(Project.objects.not_deleted().select_for_update(), pk=pk)
             previous = item.status
+            if action == "release":
+                item = project_history(Project.objects.not_deleted()).get(pk=pk)
+                if serializer.validated_data.get("title") != item.title:
+                    raise ValidationError({"detail": "Type the exact project title."})
+                if not can_release_project(item):
+                    raise WorkflowConflict("Release requires a staff cancellation with no moderation hold, pending report, contract or unresolved bid.")
+                audit(request.user, "project_release", kind, pk, reason, {"staff_cancelled": True}, {"staff_cancelled": False})
+                return Response({"status": item.status})
             if action == "restore":
                 restore_project(item)
             elif action == "reopen":
@@ -162,7 +184,12 @@ class PlatformWorkspace(OwnerActions, StaffWorkspace):
                 deadline = serializer.validated_data.get("proposal_deadline")
                 if not deadline:
                     raise ValidationError({"detail": "Enter a new proposal deadline."})
+                old = item.proposal_deadline.isoformat()
                 change_project_status(item, Project.Status.OPEN, deadline)
+                audit(request.user, "listing_status", kind, pk, reason,
+                      {"status": previous, "proposal_deadline": old},
+                      {"status": item.status, "proposal_deadline": deadline.isoformat()})
+                return Response({"status": item.status})
             else:
                 change_project_status(item, Project.Status.CANCELLED if action == "cancel" else Project.Status.ARCHIVED)
         else:

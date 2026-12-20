@@ -109,6 +109,9 @@ class CompanyViewSet(viewsets.ModelViewSet):
         if status != "all":
             queryset = queryset.filter(is_active=status == "active")
 
+        queryset = queryset.annotate(
+            job_count=Count("jobs", distinct=True), report_count=Count("reports", distinct=True),
+        ).order_by(*Company._meta.ordering)
         page = self.paginate_queryset(queryset)
         response = self.get_paginated_response(self.get_serializer(page, many=True).data)
         response.data["counts"] = counts
@@ -135,6 +138,8 @@ class CompanyViewSet(viewsets.ModelViewSet):
                 company = self.get_object()
                 if company.is_active:
                     raise CompanyStateConflict("Archive this company before deleting it permanently.")
+                if company.is_moderated:
+                    raise CompanyStateConflict("Resolve the moderation hold before permanent deletion.")
                 if has_dependent_records(company):
                     raise CompanyStateConflict("This company has related records and must remain archived.")
                 storage = company.logo.storage

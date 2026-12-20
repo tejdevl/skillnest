@@ -32,6 +32,18 @@
 .platform-main .staff-filters :is(form, label) { min-width: 0; max-width: 100%; flex: 1 1 140px; }
 .platform-main .staff-filters form { flex-basis: 270px; }
 .platform-main .staff-filters :is(input, select) { width: 100%; height: 40px; color: var(--navy); }
+.platform-totals .dashboard-counts {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px;
+}
+.platform-totals .dashboard-counts div {
+  flex: 1 0 7rem; flex-direction: row; align-items: center; gap: 10px; padding: 12px;
+  background: var(--surface);
+}
+@media (max-width: 520px) {
+  .platform-totals .dashboard-counts:has(> div:nth-child(4)) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .platform-count { font-size: .87rem; font-weight: 650; color: var(--muted); margin: 0 0 10px; }
 .platform-fields {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));

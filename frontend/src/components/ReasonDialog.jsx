@@ -14,7 +14,7 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (request.current) return
+    if (action.info || request.current) return
     const fields = new FormData(event.currentTarget)
     const reason = fields.get('reason').trim()
     const confirmation = fields.get('confirmation')
@@ -26,6 +26,10 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
       setError('Type the exact value shown to continue.')
       return
     }
+    if (action.unretire && fields.get('new_password') !== fields.get('new_password_confirm')) {
+      setError('The new account passwords must match.')
+      return
+    }
     const controller = new AbortController()
     request.current = controller
     setBusy(true)
@@ -33,7 +37,8 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
     try {
       const result = await action.submit(reason, controller.signal, confirmation, {
         ...(action.password && { current_password: fields.get('current_password') }),
-        ...(action.deadline && { proposal_deadline: fields.get('deadline') }),
+        ...(action.deadline && { [action.job ? 'deadline' : 'proposal_deadline']: fields.get('deadline') }),
+        ...(action.unretire && { new_password: fields.get('new_password'), new_password_confirm: fields.get('new_password_confirm') }),
       })
       if (!controller.signal.aborted) onSuccess(result)
     } catch (error) {
@@ -53,21 +58,25 @@ export function ReasonDialog({ action, onCancel, onSuccess }) {
     }}>
       <form className="account-form" onSubmit={submit}>
         <h2 id="decision-title">{action.title}</h2>
-        {action.description && <p>{action.description}</p>}
+        {action.description && <p className={action.danger ? 'decision-warning' : undefined}>{action.description}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {action.confirmation && <FormField name="confirmation" label={`Type exactly — ${action.confirmation}`}>
           <input id="confirmation" name="confirmation" required maxLength={254} autoComplete="off" disabled={busy} />
         </FormField>}
-        {action.deadline && <FormField name="deadline" label="New proposal deadline">
+        {action.deadline && <FormField name="deadline" label={action.job ? 'Application deadline' : 'Proposal deadline'}>
           <input type="date" name="deadline" id="deadline" required disabled={busy} defaultValue={action.deadline} />
         </FormField>}
+        {action.unretire && <>
+          <PasswordField name="new_password" label="New account password" autoComplete="new-password" maxLength={128} disabled={busy} />
+          <PasswordField name="new_password_confirm" label="Confirm new account password" autoComplete="new-password" maxLength={128} disabled={busy} />
+        </>}
         {action.password && <PasswordField name="current_password" label="Your current password" autoComplete="current-password" disabled={busy} />}
-        <FormField name="decision-reason" label="Reason">
+        {!action.info && <FormField name="decision-reason" label="Reason">
           <textarea id="decision-reason" name="reason" rows={4} required maxLength={1000} disabled={busy} />
-        </FormField>
+        </FormField>}
         <div className="form-actions">
-          <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Cancel</button>
-          <button type="submit" className={action.danger ? 'button danger-outline' : 'button primary'} disabled={busy}>{busy ? 'Saving…' : action.confirm}</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>{action.info ? 'Close' : 'Cancel'}</button>
+          {!action.info && <button type="submit" className={action.danger ? 'button danger-outline' : 'button primary'} disabled={busy}>{busy ? 'Saving…' : action.confirm}</button>}
         </div>
       </form>
     </dialog>

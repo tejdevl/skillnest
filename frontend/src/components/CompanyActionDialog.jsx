@@ -35,8 +35,11 @@ export function CompanyActionDialog({ action, company, onCancel, onSuccess }) {
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const details = actions[action]
-  const permanent = action === 'delete'
+  const archiveInstead = action === 'delete' && company.is_active
+  const blocked = action === 'delete' && Boolean(company.is_moderated || company.job_count || company.report_count)
+  const info = blocked && !archiveInstead
+  const details = actions[archiveInstead ? 'archive' : action]
+  const permanent = action === 'delete' && !archiveInstead && !blocked
   const companyName = company.name.trim()
   const expected = companyName || company.slug
   const confirmed = !permanent || confirmation === expected
@@ -45,7 +48,7 @@ export function CompanyActionDialog({ action, company, onCancel, onSuccess }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (busy || !confirmed) return
+    if (info || busy || !confirmed) return
     setError('')
     setBusy(true)
     try {
@@ -68,7 +71,16 @@ export function CompanyActionDialog({ action, company, onCancel, onSuccess }) {
       }}>
       <form className="account-form" onSubmit={submit} aria-busy={busy}>
         <h2 id="company-dialog-title">{details.title}</h2>
-        <p id="company-dialog-description"><strong>{expected}</strong><br />{details.description}</p>
+        <p id="company-dialog-description" className={action === 'delete' ? 'decision-warning' : undefined}>
+          <strong>{expected}</strong><br />
+          {archiveInstead && 'Only archived companies can be deleted. '}
+          {blocked && 'Permanent deletion is blocked by ' + [
+            company.job_count && company.job_count + (company.job_count === 1 ? ' linked job' : ' linked jobs'),
+            company.report_count && company.report_count + (company.report_count === 1 ? ' report' : ' reports'),
+            company.is_moderated && 'a moderation hold',
+          ].filter(Boolean).join(', ') + '. '}
+          {!info && details.description}
+        </p>
         {permanent && (
           <FormField name="company-confirmation" label={`Type the company ${companyName ? 'name' : 'slug'} to confirm`}>
             <input id="company-confirmation" value={confirmation} autoComplete="off" disabled={busy}
@@ -77,10 +89,10 @@ export function CompanyActionDialog({ action, company, onCancel, onSuccess }) {
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>Cancel</button>
-          <button type="submit" className={`button ${permanent ? 'danger' : 'primary'}`} disabled={busy || !confirmed}>
-            {busy ? details.progress : details.confirm}
-          </button>
+          <button type="button" className="button secondary" disabled={busy} onClick={onCancel}>{info ? 'Close' : 'Cancel'}</button>
+          {!info && <button type="submit" className={`button ${permanent ? 'danger' : 'primary'}`} disabled={busy || !confirmed}>
+            {busy ? details.progress : archiveInstead ? 'Archive instead' : details.confirm}
+          </button>}
         </div>
       </form>
     </dialog>

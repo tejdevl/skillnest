@@ -23,10 +23,11 @@ class ProjectQuerySet(models.QuerySet):
 
         return self.annotate(
             has_accepted_proposal=Exists(Proposal.objects.filter(project_id=OuterRef("pk"), status=Proposal.Status.ACCEPTED)),
-            staff_cancelled=Exists(AuditLog.objects.filter(
-                target_kind=ReportTarget.PROJECT, target_id=OuterRef("pk"),
-                action="listing_status", after__status=Project.Status.CANCELLED,
-            )),
+            # Restoring an archive to CANCELLED does not create a new staff hold.
+            staff_cancelled=Exists(AuditLog.outstanding(
+                ReportTarget.PROJECT, OuterRef("pk"), "listing_status", "project_release",
+                after__status=Project.Status.CANCELLED,
+            ).exclude(before__contains={"status": Project.Status.ARCHIVED})),
         )
 
 

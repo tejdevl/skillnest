@@ -25,6 +25,8 @@ class FoundedYearField(serializers.IntegerField):
 
 
 class CompanySerializer(serializers.ModelSerializer):
+    job_count = serializers.IntegerField(read_only=True)
+    report_count = serializers.IntegerField(read_only=True)
     name = TextField(max_length=150)
     industry = TextField(max_length=100)
     location = TextField(max_length=150)
@@ -42,7 +44,7 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = (
             "id", "slug", "name", "description", "industry", "company_size", "founded_year",
             "location", "website", "logo", "cover_image", "is_verified", "is_active", "is_moderated",
-            "created_at", "updated_at",
+            "created_at", "updated_at", "job_count", "report_count",
         )
         read_only_fields = ("slug", "is_verified", "is_active", "is_moderated", "created_at", "updated_at")
 

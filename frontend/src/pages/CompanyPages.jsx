@@ -151,12 +151,10 @@ export function MyCompaniesPage() {
                     onClick={() => setSelection({ action: 'restore', company })}>Restore</button>
                 )}
                 <ActionMenu label={company.name}>
-                  {company.is_active ? (
-                    <button type="button" onClick={() => setSelection({ action: 'archive', company })}>Archive</button>
-                  ) : (
-                    <button type="button" className="action-menu-danger"
-                      onClick={() => setSelection({ action: 'delete', company })}>Delete permanently</button>
-                  )}
+                  {company.is_active &&
+                    <button type="button" onClick={() => setSelection({ action: 'archive', company })}>Archive</button>}
+                  <button type="button" className="action-menu-danger"
+                    onClick={() => setSelection({ action: 'delete', company })}>Delete Company</button>
                 </ActionMenu>
               </CompanyCard>
             ))}

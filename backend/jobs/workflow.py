@@ -35,9 +35,28 @@ def change_job_status(job, status):
     job.set_status(status)
 
 
+def can_reopen_job(job):
+    return (job.company.is_active and not job.company.is_moderated and not job.is_moderated
+            and (job.status == Job.Status.CLOSED or (job.status == Job.Status.PUBLISHED and job.deadline < today())))
+
+
+def reopen_job(job, deadline):
+    # Called with the company and job locked, in the same order as applications.
+    if not can_reopen_job(job):
+        raise WorkflowConflict("Only closed or expired jobs at active, unmoderated companies can reopen.")
+    deadline = deadline or job.deadline
+    if deadline < today():
+        raise WorkflowConflict("Set an application deadline of today or later.")
+    if deadline != job.deadline:
+        job.deadline = deadline
+        job.save(update_fields=["deadline", "updated_at"])
+    if job.status == Job.Status.CLOSED:
+        change_job_status(job, Job.Status.PUBLISHED)
+
+
 def staff_job_archives(job_id):
-    return AuditLog.objects.filter(
-        action="listing_status", target_kind=ReportTarget.JOB, target_id=job_id, after__status=Job.Status.ARCHIVED,
+    return AuditLog.outstanding(
+        ReportTarget.JOB, job_id, "listing_status", "job_release", after__status=Job.Status.ARCHIVED,
     )
 
 

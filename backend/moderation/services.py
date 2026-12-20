@@ -1,4 +1,5 @@
 from django.db import connection, transaction
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
@@ -54,6 +55,20 @@ def losing_last_owner(target, *, active, staff, superuser):
     )
 
 
+def project_history(projects):
+    from freelancing.deletion import with_deletion_history
+
+    return with_deletion_history(projects.with_opening_history().select_related("contract")).annotate(
+        pending_report=Exists(Report.objects.filter(project_id=OuterRef("pk"), status=Report.Status.PENDING))
+    )
+
+
+def can_release_project(project):
+    return (project.staff_cancelled and project.status == Project.Status.CANCELLED
+            and not project.is_moderated and project.deleted_at is None and not project.pending_report
+            and not project.has_unresolved_bids and not hasattr(project, "contract"))
+
+
 def lock_content(kind, pk):
     if kind == ReportTarget.JOB:
         return lock_job(Job.objects.all(), pk)
@@ -100,7 +115,7 @@ def change_account_status(actor, pk, active, reason, *, allow_privileged=False):
         raise PermissionDenied("Only ordinary accounts can be changed here.")
     if losing_last_owner(target, active=active, staff=target.is_staff, superuser=target.is_superuser):
         raise WorkflowConflict("At least one active superuser must remain.")
-    if active and AuditLog.objects.filter(action="account_retired", target_kind="user", target_id=pk).exists():
+    if active and AuditLog.retirement(pk).exists():
         raise WorkflowConflict("Retired accounts cannot be reactivated.")
     if target.is_active != active:
         target.is_active = active

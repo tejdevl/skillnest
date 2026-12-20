@@ -15,6 +15,9 @@ const statuses = ['PENDING', 'RESOLVED', 'DISMISSED']
 const auditLabels = {
   account_credentials: 'Account credentials changed',
   account_deletion: 'Account deleted',
+  account_unretired: 'Account unretired',
+  job_release: 'Job archive released',
+  project_release: 'Project cancellation released',
   account_retired: 'Account retired',
   job_deletion: 'Job deleted',
   company_deletion: 'Company deleted',
@@ -88,9 +91,19 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
   for (const key of ['page', 'search', 'role', 'is_active', 'hidden', 'verified', 'target_kind', 'rating', 'actor_id', 'action', 'start', 'end']) {
     if (params.has(key)) query.set(key, params.get(key))
   }
+  if (tab === 'accounts') {
+    if (params.get('is_active') === 'retired') {
+      query.delete('is_active')
+      query.set('retired', 'true')
+    } else if (params.get('is_active') === 'false') query.set('retired', 'false')
+  }
   const status = params.get('status') ?? (tab === 'reports' ? 'PENDING' : '')
   if (status && ['reports', 'history', 'content'].includes(tab)) query.set('status', status)
   const request = useApiRequest(base + listPath + '/?' + query, userId)
+
+  const metric = tab === 'accounts' ? 'users' : tab === 'content' ? (kind === 'company' ? 'companies' : kind + 's') : tab
+  const summary = useApiRequest(platform && ['accounts', 'content', 'reports'].includes(tab) ? base + 'stats/' : null, userId)
+  const totals = summary.data?.[metric]
 
   function filter(key, value) {
     const next = new URLSearchParams(params)
@@ -106,7 +119,8 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
     setAction({
       title, confirm: options.confirm || title, description: options.description,
       reportId: options.reportId, evidenceOnly: options.evidenceOnly, confirmation: options.confirmation,
-      password: platform, deadline: options.deadline, danger: options.danger || Boolean(options.confirmation),
+      password: platform, deadline: options.deadline, job: kind === 'job', unretire: values.action === 'unretire',
+      danger: options.danger ?? Boolean(options.confirmation),
       submit: (reason, signal, confirmation, credentials) => api.request({
         url: base + endpoint, method: options.method || 'patch',
         data: { ...values, reason, ...credentials, ...(options.confirmation ? { [options.field || "title"]: confirmation } : {}) }, signal,
@@ -119,8 +133,9 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
       setEvidence({ ...result, reportId: action.reportId })
     } else {
       setEvidence(null)
+      summary.retry()
       setNotice(action.title + ' completed.')
-      if ((result.mode === 'permanent' || status || query.has('hidden') || query.has('verified') || query.has('is_active'))
+      if ((result.mode === 'permanent' || status || query.has('hidden') || query.has('verified') || query.has('is_active') || query.has('retired'))
         && request.data.results.length === 1 && Number(query.get('page')) > 1) {
         const next = new URLSearchParams(params)
         next.set('page', String(Number(query.get('page')) - 1))
@@ -137,7 +152,7 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
     const other = item.id !== userId && !item.retired
     const manage = (action, label, description, exact = false) => decide(label, 'accounts/' + item.id + '/manage/',
       { action }, { method: 'post', field: 'email', confirmation: exact ? item.email : undefined,
-        danger: action !== 'promote', description: item.email + ' — ' + description })
+        danger: !['promote', 'unretire'].includes(action), description: item.email + ' — ' + description })
     return (
       <>
         <h2>{item.name || item.email}</h2>
@@ -145,6 +160,9 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
         <div className="job-actions">
         {platform && <button type="button" className="button secondary" aria-expanded={profile === item.id}
           onClick={() => setProfile(profile === item.id ? null : item.id)}>{profile === item.id ? 'Close profile' : 'View Profile'}</button>}
+        {platform && item.retired && !item.is_active && !item.is_protected && item.id !== userId &&
+          <button type="button" className="button primary" onClick={() => manage('unretire', 'Unretire Account',
+            'Set a new password and share it privately with the verified account holder. Previous sessions stay revoked.', true)}>Unretire Account</button>}
         {platform && other && (item.is_superuser || item.can_promote) &&
           <button type="button" className={'button ' + (item.is_superuser ? 'danger-outline' : 'primary')}
             onClick={() => item.is_superuser
@@ -157,9 +175,9 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
             enable ? 'Activate account' : 'Deactivate account', 'accounts/' + item.id + '/status/', { active: enable }, {
               danger: !enable, description: enable ? 'The account holder can sign in again.' : 'Current sessions will be revoked.',
             })}>{enable ? 'Activate' : 'Deactivate'}</button>}
-        {platform && other && !item.is_protected && <>
-          <button type="button" className="button danger-outline" onClick={() => manage('retire', 'Retire account',
-            'Permanently disable sign-in and retain related history.', true)}>Retire account</button>
+        {platform && item.id !== userId && !item.is_protected && <>
+          {!item.retired && <button type="button" className="button danger-outline" onClick={() => manage('retire', 'Retire account',
+            'Retirement discards the current password and revokes all sessions. Related records remain. Restoring access requires a new password.', true)}>Retire account</button>}
           <button type="button" className="button danger-outline" onClick={() => manage('delete', 'Delete Permanently',
             'Remove this account and profile irreversibly. If protected history exists, use Retire account instead.', true)}>Delete Permanently</button>
         </>}
@@ -175,7 +193,35 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
       job: { PUBLISHED: 'close', DRAFT: 'archive', CLOSED: 'archive', ARCHIVED: 'restore' },
       project: { OPEN: 'cancel', DRAFT: 'archive', CANCELLED: 'archive', COMPLETED: 'archive', ARCHIVED: 'restore' },
     }[kind]?.[item.status]
-    const label = lifecycle && lifecycle[0].toUpperCase() + lifecycle.slice(1) + ' ' + kind
+    const noun = kind[0].toUpperCase() + kind.slice(1)
+    const label = lifecycle && lifecycle[0].toUpperCase() + lifecycle.slice(1) + ' ' + noun
+    const endpoint = 'content/' + kind + '/' + item.id + '/'
+    const blockers = Object.entries(item.dependencies || {}).filter(([, count]) => count)
+      .map(([name, count]) => count === true ? 'linked reports' : count + ' ' + (count === 1 ? name.slice(0, -1) : name)).join(', ')
+    const restriction = blockers ? 'Protected records include ' + blockers + '.'
+      : item.hidden ? 'Resolve the moderation hold before deleting.' : ''
+    function removeListing() {
+      const title = 'Delete ' + noun
+      if (item.can_delete || item.deletion?.mode) {
+        const soft = item.deletion?.mode === 'soft'
+        decide(title, kind === 'project' ? 'projects/' + item.id + '/delete/' : endpoint + 'delete/', {}, {
+          method: 'post', confirmation: item.title, confirm: soft ? title : 'Delete permanently',
+          description: soft
+            ? 'This removes the project from discovery and management. Protected history stays available. You cannot undo this action.'
+            : 'This permanently deletes the ' + kind + ' and cannot be undone.',
+        })
+      } else if (kind === 'company' && item.status === 'ACTIVE') {
+        decide('Archive Company', endpoint + 'lifecycle/', { action: 'archive' }, {
+          method: 'post', danger: true, confirm: 'Archive instead',
+          description: item.title + ' must be archived before permanent deletion. ' + restriction +
+            ' Archiving hides the company and its jobs while preserving all history.',
+        })
+      } else {
+        const guidance = kind === 'job' && item.status !== 'ARCHIVED'
+          ? 'Close published jobs and archive them before deletion.' : 'Related records or moderation prevent deletion.'
+        setAction({ title, info: true, description: item.deletion?.reason || restriction || guidance })
+      }
+    }
     return (
       <>
         <div className="workspace-heading">
@@ -185,32 +231,34 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
         <p>#{item.id} {item.status && <Status value={item.status} />} {kind === 'company' && <Status value={item.verified ? 'VERIFIED' : 'UNVERIFIED'} />}</p>
         {item.rating && <p>Reviewer · {item.reviewer || 'User'} #{item.reviewer_id} · Recipient #{item.recipient_id} · Contract #{item.contract_id}</p>}
         {platform && item.deletion?.reason && item.status !== 'DELETED' && <p>{item.deletion.reason}</p>}
-        {platform && item.status === 'ARCHIVED' && item.can_delete === false && <p>Moderation or related records prevent permanent deletion.</p>}
+        {platform && restriction && item.dependencies && <p>{restriction}</p>}
+        {platform && item.deadline && <p>{kind === 'job' ? 'Application' : 'Proposal'} deadline · {displayDate(item.deadline)}</p>}
         {item.rating && <p className="job-prose">{item.rating} out of 5 · {item.feedback}</p>}
         <div className="job-actions">
-          {lifecycle && <button className="button secondary" type="button" onClick={() => decide(
+          {lifecycle && !(lifecycle === 'restore' && item.can_restore === false) && <button className="button secondary" type="button" onClick={() => decide(
             label, 'content/' + kind + '/' + item.id + '/lifecycle/', { action: lifecycle }, {
-              method: 'post', description: 'This changes the listing status and records the reason in the activity log.',
+              method: 'post', danger: ['cancel', 'archive', 'close'].includes(lifecycle),
+              description: item.title + ' — ' + (lifecycle === 'cancel'
+                ? 'Cancellation rejects pending bids. Reopening requires a separate moderation release.'
+                : 'This changes the listing status and records the reason in the activity log.'),
             })}>{label}</button>}
           {item.status !== 'DELETED' && capabilities.moderate[kind] && <button className="button secondary" type="button" onClick={() => decide(
             item.hidden ? 'Restore visibility' : 'Hide content',
             'content/' + kind + '/' + item.id + '/visibility/', { hidden: !item.hidden }, {
               description: item.hidden ? 'Normal publishing rules will apply again.' : 'Existing related records will be kept.',
             })}>{item.hidden ? 'Restore visibility' : 'Hide content'}</button>}
-          {platform && item.can_delete && <button type="button" className="button danger-outline" onClick={() => decide(
-            'Delete Permanently', 'content/' + kind + '/' + item.id + '/delete/', {}, {
-              method: 'post', confirmation: item.title, description: 'This permanently removes the archived ' + kind + '.',
-            })}>Delete Permanently</button>}
+          {platform && item.can_release && <button type="button" className="button secondary" onClick={() => decide(
+            'Release staff cancellation', endpoint + 'lifecycle/', { action: 'release' }, {
+              method: 'post', confirmation: item.title, danger: false,
+              description: 'The project will stay cancelled. The owner can then reopen it or remove it with history retained.',
+            })}>Release staff cancellation</button>}
           {platform && item.can_reopen && <button type="button" className="button primary" onClick={() => decide(
-            'Reopen project', 'content/project/' + item.id + '/lifecycle/', { action: 'reopen' }, {
-              method: 'post', deadline: item.deadline, description: 'Reopen this project to new proposals.',
-            })}>Reopen project</button>}
-          {platform && item.deletion?.mode &&
-            <button className="button danger-outline" type="button" onClick={() => decide(
-              'Delete project safely', 'projects/' + item.id + '/delete/', {}, {
-                description: 'The project will be removed from the marketplace. Existing protected history determines whether the record is retained.',
-                method: 'post', confirmation: item.title,
-              })}>Delete project</button>}
+            'Reopen ' + noun, endpoint + 'lifecycle/', { action: 'reopen' }, {
+              method: 'post', deadline: item.deadline, description: 'Reopen ' + item.title +
+                (kind === 'job' ? ' for applications. Existing submissions stay on file.' : ' to new proposals. Previous bids stay on file.'),
+            })}>Reopen {noun}</button>}
+          {platform && kind !== 'review' && item.status !== 'DELETED' &&
+            <button className="button danger-outline" type="button" onClick={removeListing}>Delete {noun}</button>}
           {kind === 'company' && capabilities.verify_company &&
             <button className="button secondary" type="button" onClick={() => decide(
               item.verified ? 'Remove verification' : 'Verify company',
@@ -294,6 +342,9 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
 
   return (
     <>
+      {totals && <div className="platform-totals" aria-label="Platform totals">
+        <DashboardCounts data={totals} labels={Object.keys(totals).map(key => [key, key[0].toUpperCase() + key.slice(1)])} />
+      </div>}
       {tab !== 'stats' && <div className="staff-filters">
         {tab === 'content' && !recordKind &&
           <label>Content type <select value={kind} onChange={(event) => filter('kind', event.target.value)}>
@@ -305,7 +356,7 @@ export function StaffRecords({ tab, kinds = [], capabilities, userId, platform =
             {statuses.map((item) => <option key={item} value={item}>{item.toLowerCase()}</option>)}
           </select></label>}
         {platform && tab === 'accounts' && selectFilter('Role', 'role', [['MEMBER', 'Member'], ['RECRUITER', 'Recruiter']])}
-        {platform && tab === 'accounts' && selectFilter('Account status', 'is_active', [['true', 'Active'], ['false', 'Suspended']])}
+        {platform && tab === 'accounts' && selectFilter('Account status', 'is_active', [['true', 'Active'], ['false', 'Suspended'], ['retired', 'Retired']])}
         {platform && tab === 'content' && selectFilter('Visibility', 'hidden', [['false', 'Not hidden'], ['true', 'Hidden']])}
         {platform && tab === 'content' && lifecycleStatuses[kind] && selectFilter('Status', 'status',
           lifecycleStatuses[kind].map(value => [value, value.replaceAll('_', ' ').toLowerCase()]))}
